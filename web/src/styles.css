@@ -357,3 +357,22 @@ tr.selected {
 .mode-mock {
   border-style: dashed;
 }
+
+/* --- Đăng nhập & phân quyền --- */
+.login { max-width: 560px; margin: 10vh auto 0; padding: 0 16px; }
+.role-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 16px; }
+.role-card { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 24px 20px; font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.role-card strong { font-size: 18px; }
+.role-card span { color: var(--text-secondary); }
+.role-card:hover { border-color: var(--accent); }
+.role-card:focus-visible, .login-form input:focus-visible, .login-actions button:focus-visible, .side button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.login-form { display: flex; flex-direction: column; gap: 8px; }
+.login-form input { padding: 8px 10px; font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; }
+.login-actions { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+.login-actions button[type='submit'] { padding: 8px 18px; font: inherit; color: #fff; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
+.login-actions button:disabled { opacity: 0.6; cursor: progress; }
+button.link { padding: 0; font: inherit; color: var(--accent); background: none; border: 0; cursor: pointer; }
+.role-badge { margin: 0 10px 4px; padding: 4px 8px; font-size: 12px; font-weight: 600; color: var(--text-primary); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 6px; }
+.side .who { margin: 0 10px 8px; font-size: 13px; color: var(--text-secondary); }
+.side .logout { margin: 12px 10px 0; padding: 7px 10px; font: inherit; text-align: left; color: var(--text-secondary); background: none; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.side .logout:hover { background: var(--border); }

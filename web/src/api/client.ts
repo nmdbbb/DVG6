@@ -49,11 +49,70 @@ export function buildUrl<P extends GetPath>(path: P, req: Request<P> = {}): stri
   return `${BASE}${url}${q ? `?${q}` : ''}`;
 }
 
-export async function apiGet<P extends GetPath>(path: P, req: Request<P> = {}): Promise<JsonOf<P>> {
-  const res = await fetch(buildUrl(path, req));
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`${res.status} ${res.statusText} — ${body.slice(0, 200)}`);
+/** Lỗi HTTP có mã trạng thái, để nơi gọi phân biệt 401/403/503 mà không đoán từ chuỗi. */
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
   }
+}
+
+// auth.tsx đăng ký cầu nối này; client không import auth để tránh vòng phụ thuộc.
+interface AuthBridge {
+  getToken: () => string | undefined;
+  onUnauthorized: () => void;
+}
+let bridge: AuthBridge = { getToken: () => undefined, onUnauthorized: () => undefined };
+export function setAuthBridge(b: AuthBridge): void {
+  bridge = b;
+}
+
+/** Lấy `detail` tiếng Việt từ body lỗi của FastAPI; không có thì dùng mã trạng thái. */
+async function errorOf(res: Response): Promise<ApiError> {
+  let detail = `${res.status} ${res.statusText}`;
+  try {
+    const body = (await res.json()) as { detail?: unknown };
+    if (typeof body.detail === 'string') detail = body.detail;
+  } catch {
+    /* body không phải JSON */
+  }
+  return new ApiError(res.status, detail);
+}
+
+/**
+ * Gắn Bearer vào mọi request. 401 (trừ chính request đăng nhập) → đăng xuất + về /login.
+ * 403 chỉ ném lỗi: card gọi API tự hiện lỗi trong card; trang đầy đủ "Không có quyền" chỉ do RequireRole.
+ */
+async function send(url: string, init: RequestInit = {}, isLogin = false): Promise<Response> {
+  const headers = new Headers(init.headers);
+  const token = bridge.getToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const res = await fetch(url, { ...init, headers });
+  if (!res.ok) {
+    if (res.status === 401 && !isLogin) bridge.onUnauthorized();
+    throw await errorOf(res);
+  }
+  return res;
+}
+
+export async function apiGet<P extends GetPath>(path: P, req: Request<P> = {}): Promise<JsonOf<P>> {
+  const res = await send(buildUrl(path, req));
   return res.json() as Promise<JsonOf<P>>;
+}
+
+export type LoginBody = Schemas['LoginRequest'];
+export type LoginResult = Schemas['LoginResult'];
+export type Role = LoginResult['role'];
+
+/** POST /auth/login. Type lấy từ schema.d.ts. */
+export async function apiLogin(body: LoginBody): Promise<LoginResult> {
+  const res = await send(
+    `${BASE}/auth/login`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+    true,
+  );
+  const env = (await res.json()) as { data: LoginResult };
+  return env.data;
 }
