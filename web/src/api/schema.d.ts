@@ -183,6 +183,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/explore/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xu hướng số báo cáo theo tháng nhận (recvdate), so với kỳ liền trước
+         * @description Số báo cáo khác nhau theo tháng `recvdate` (ngày VAERS nhận báo cáo, khác thời điểm ta nạp dữ liệu) cho kỳ hiện tại và kỳ liền trước có độ dài bằng nhau (kỳ gồm các tháng nguyên thì kỳ trước là đúng ngần ấy tháng nguyên; kỳ lẻ thì bằng số ngày). Mặc định kỳ hiện tại là 6 tháng đủ gần nhất của dữ liệu; có `recv_from`/`recv_to` thì dùng chúng (thiếu một đầu thì lấy biên dữ liệu). Core chỉ có recvdate năm 2021, nên không so cùng kỳ năm trước. `delta_pct` là null khi kỳ trước bằng 0; `is_partial` đánh dấu tháng chưa đủ.
+         *
+         *     Ở endpoint này `symptom` LỌC TẬP BÁO CÁO (chỉ báo cáo có triệu chứng đó), cùng các bộ lọc còn lại. `all_reports` là mẫu số: mọi báo cáo trong kỳ, không áp bộ lọc nào ngoài ngày. Số báo cáo, không phải tỷ lệ mắc.
+         */
+        get: operations["trend_explore_trend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/explore/symptom-frequency": {
         parameters: {
             query?: never;
@@ -194,9 +216,97 @@ export interface paths {
          * A1: triệu chứng thường gặp theo nhà sản xuất
          * @description Top `top_n` triệu chứng (xếp theo số báo cáo khác nhau trong tập đang lọc) x nhà sản xuất PFIZER-BIONTECH / MODERNA / JANSSEN (OTHER, UNKNOWN bị loại như run_a1). Mẫu số mỗi nhà sản xuất = số báo cáo khác nhau có vắc xin của hãng đó trong tập đang lọc; một báo cáo ghi nhiều hãng được tính ở từng hãng. Đây là số báo cáo, không phải tỷ lệ mắc.
          *
-         *     `symptom` chọn triệu chứng được hiển thị (thay cho top N); mẫu số vẫn là cả tập đang lọc. `manufacturer` còn giới hạn các hãng được hiển thị.
+         *     `symptom` CHỌN TRIỆU CHỨNG ĐƯỢC HIỂN THỊ (thay cho top N); mẫu số vẫn là cả tập đang lọc. `manufacturer` còn giới hạn các hãng được hiển thị. Không có bộ lọc: đọc mart_symptom_frequency.
          */
         get: operations["symptom_frequency_explore_symptom_frequency_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/onset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A9: thời gian từ tiêm đến khởi phát (tứ phân vị) của 5 triệu chứng hàng đầu
+         * @description Với 5 triệu chứng có nhiều báo cáo nhất (trong số báo cáo có ngày tiêm và ngày khởi phát hợp lệ, khởi phát không trước ngày tiêm): min, Q1, trung vị, Q3, max (percentile_cont trong SQL), râu theo 1,5 IQR và số báo cáo theo khoảng 0-1, 2-7, 8-30, >30 ngày. Khởi phát tính ở mức báo cáo vì VAERS không có ngày riêng cho từng triệu chứng. Mẫu số: `cohort_reports` (tập đang lọc) và `valid_onset_reports` (có ngày hợp lệ).
+         *
+         *     `symptom` CHỌN TRIỆU CHỨNG ĐƯỢC HIỂN THỊ: trả thêm thống kê và histogram theo từng ngày cho triệu chứng đó; 5 triệu chứng hàng đầu và mẫu số vẫn tính trên cả tập đang lọc. Không có bộ lọc (trừ `symptom`): top 5 đọc mart_symptom_onset. Số báo cáo, không phải tỷ lệ mắc.
+         */
+        get: operations["onset_explore_onset_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/outcomes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A10: tỷ lệ báo cáo có cờ kết cục theo triệu chứng
+         * @description Với top `top_n` triệu chứng trong tập đang lọc: số báo cáo (a) trên số báo cáo có triệu chứng (b) và % cho từng cờ nhập viện, cấp cứu, đe dọa tính mạng, tàn tật, tử vong. Mẫu số từng triệu chứng = số báo cáo khác nhau có triệu chứng đó trong tập đang lọc. `onset_min_days`/`onset_max_days` giới hạn số ngày từ tiêm đến khởi phát (bỏ qua báo cáo thiếu ngày hợp lệ).
+         *
+         *     `symptom` CHỌN TRIỆU CHỨNG ĐƯỢC HIỂN THỊ (chỉ trả triệu chứng đó). `outcome` vẫn lọc tập báo cáo. Đây là cờ trong báo cáo, không phải kết luận nhân quả. Không có bộ lọc: đọc mart_symptom_outcome.
+         */
+        get: operations["outcomes_explore_outcomes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/cooccurrence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A11: triệu chứng cùng xuất hiện trong một báo cáo (ma trận top N x top N)
+         * @description Ma trận top `top_n` triệu chứng (2-30). `metric=count`: số báo cáo có cả hai (đường chéo: số báo cáo có triệu chứng); `metric=lift`: lift = support / (support_x * support_y), lớn hơn 1 là cùng xuất hiện nhiều hơn kỳ vọng nếu độc lập. Mẫu số của support và lift là `total_reports` = số báo cáo khác nhau trong tập đang lọc (như run_a11). Đây là đồng xuất hiện trong báo cáo, không phải quan hệ nhân quả.
+         *
+         *     `symptom` CHỌN TRIỆU CHỨNG ĐƯỢC HIỂN THỊ: chỉ giữ các ô có triệu chứng đó ở hàng hoặc cột (trong top N); mẫu số vẫn là cả tập đang lọc. Không có bộ lọc: đọc mart_symptom_pairs.
+         */
+        get: operations["cooccurrence_explore_cooccurrence_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/by-group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A12: % báo cáo có triệu chứng theo hai chiều nhóm
+         * @description Với top `top_n` triệu chứng, % báo cáo của từng nhóm (x, y) có triệu chứng đó, kèm số báo cáo của nhóm (mẫu số) và số báo cáo có triệu chứng. x và y thuộc product, manufacturer, dose_series, age_group, sex, report_year và phải khác nhau. Một báo cáo ghi nhiều vắc xin thuộc nhiều nhóm product/manufacturer/dose_series, nên tổng các nhóm có thể vượt tổng báo cáo. UNKNOWN được giữ. Đây là số báo cáo, không phải tỷ lệ mắc.
+         *
+         *     `symptom` CHỌN TRIỆU CHỨNG ĐƯỢC HIỂN THỊ (thay cho top N); mẫu số vẫn là số báo cáo của nhóm trong tập đang lọc. `manufacturer`/`product` còn giới hạn các nhóm vắc xin được tính. Không có bộ lọc: đọc mart_symptom_by_group (top_n tối đa 20).
+         */
+        get: operations["by_group_explore_by_group_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -274,6 +384,55 @@ export interface components {
             /** Null Rate */
             null_rate: string | null;
         };
+        /** Cooccurrence */
+        Cooccurrence: {
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "count" | "lift";
+            /**
+             * Total Reports
+             * @description Mẫu số của support và lift: báo cáo trong tập đang lọc.
+             */
+            total_reports: number;
+            /** Symptoms */
+            symptoms: components["schemas"]["CooccurrenceSymptom"][];
+            /** Cells */
+            cells: components["schemas"]["CooccurrenceCell"][];
+        };
+        /** CooccurrenceCell */
+        CooccurrenceCell: {
+            /** X */
+            x: string;
+            /** Y */
+            y: string;
+            /**
+             * Co Reports
+             * @description Số báo cáo có cả hai; ở đường chéo là số báo cáo có triệu chứng.
+             */
+            co_reports: number;
+            /**
+             * Value
+             * @description Theo `metric`: co_reports hoặc lift (đường chéo: null khi lift).
+             */
+            value: number | null;
+            /** Support */
+            support: number;
+            /** P Y Given X */
+            p_y_given_x: number | null;
+            /** Lift */
+            lift: number | null;
+        };
+        /** CooccurrenceSymptom */
+        CooccurrenceSymptom: {
+            /** Symptom */
+            symptom: string;
+            /** Rank */
+            rank: number;
+            /** N Reports */
+            n_reports: number;
+        };
         /** CurrentUser */
         CurrentUser: {
             /** Username */
@@ -285,6 +444,13 @@ export interface components {
              * @enum {string}
              */
             role: "doctor" | "admin";
+        };
+        /** DateRange */
+        DateRange: {
+            /** Start */
+            start: string | null;
+            /** End */
+            end: string | null;
         };
         /** DimensionValue */
         DimensionValue: {
@@ -304,6 +470,11 @@ export interface components {
              */
             n_reports: number;
         };
+        /** Envelope[Cooccurrence] */
+        Envelope_Cooccurrence_: {
+            data: components["schemas"]["Cooccurrence"];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[CurrentUser] */
         Envelope_CurrentUser_: {
             data: components["schemas"]["CurrentUser"];
@@ -312,6 +483,16 @@ export interface components {
         /** Envelope[LoginResult] */
         Envelope_LoginResult_: {
             data: components["schemas"]["LoginResult"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[Onset] */
+        Envelope_Onset_: {
+            data: components["schemas"]["Onset"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[Trend] */
+        Envelope_Trend_: {
+            data: components["schemas"]["Trend"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[list[Batch]] */
@@ -332,10 +513,22 @@ export interface components {
             data: components["schemas"]["DimensionValue"][];
             meta: components["schemas"]["Meta"];
         };
+        /** Envelope[list[GroupCell]] */
+        Envelope_list_GroupCell__: {
+            /** Data */
+            data: components["schemas"]["GroupCell"][];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[list[LayerTable]] */
         Envelope_list_LayerTable__: {
             /** Data */
             data: components["schemas"]["LayerTable"][];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[list[OutcomeCell]] */
+        Envelope_list_OutcomeCell__: {
+            /** Data */
+            data: components["schemas"]["OutcomeCell"][];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[list[QualityCheck]] */
@@ -367,6 +560,24 @@ export interface components {
             /** Data */
             data: components["schemas"]["Table"][];
             meta: components["schemas"]["Meta"];
+        };
+        /** GroupCell */
+        GroupCell: {
+            /** Group X */
+            group_x: string;
+            /** Group Y */
+            group_y: string;
+            /** Symptom */
+            symptom: string;
+            /**
+             * Group Reports
+             * @description Số báo cáo khác nhau của nhóm (mẫu số).
+             */
+            group_reports: number;
+            /** Symptom Reports */
+            symptom_reports: number;
+            /** Pct */
+            pct: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -433,6 +644,97 @@ export interface components {
             row_count: number;
             /** Source */
             source: string;
+        };
+        /** Onset */
+        Onset: {
+            /**
+             * Cohort Reports
+             * @description Số báo cáo trong tập đang lọc.
+             */
+            cohort_reports: number;
+            /**
+             * Valid Onset Reports
+             * @description Trong đó số báo cáo có ngày tiêm và khởi phát hợp lệ (khởi phát không trước tiêm).
+             */
+            valid_onset_reports: number;
+            /**
+             * Top
+             * @description 5 triệu chứng nhiều báo cáo nhất (có ngày hợp lệ).
+             */
+            top: components["schemas"]["OnsetStats"][];
+            /** @description Thống kê của `symptom` nếu có. */
+            selected: components["schemas"]["OnsetStats"] | null;
+            /**
+             * Histogram
+             * @description Số báo cáo theo từng ngày cho `symptom`; null khi không chọn.
+             */
+            histogram: components["schemas"]["OnsetBin"][] | null;
+        };
+        /** OnsetBin */
+        OnsetBin: {
+            /**
+             * Day
+             * @description Số ngày từ tiêm đến khởi phát.
+             */
+            day: number;
+            /** N Reports */
+            n_reports: number;
+        };
+        /** OnsetStats */
+        OnsetStats: {
+            /** Symptom */
+            symptom: string;
+            /**
+             * Report Count
+             * @description Số báo cáo có triệu chứng và ngày tiêm/khởi phát hợp lệ.
+             */
+            report_count: number;
+            /** Min Days */
+            min_days: number;
+            /** Q1 Days */
+            q1_days: number;
+            /** Median Days */
+            median_days: number;
+            /** Q3 Days */
+            q3_days: number;
+            /** Max Days */
+            max_days: number;
+            /** Lower Whisker */
+            lower_whisker: number | null;
+            /** Upper Whisker */
+            upper_whisker: number | null;
+            /** Reports 0 1 Day */
+            reports_0_1_day: number;
+            /** Reports 2 7 Days */
+            reports_2_7_days: number;
+            /** Reports 8 30 Days */
+            reports_8_30_days: number;
+            /** Reports Over 30 Days */
+            reports_over_30_days: number;
+        };
+        /** OutcomeCell */
+        OutcomeCell: {
+            /** Symptom */
+            symptom: string;
+            /** Symptom Rank */
+            symptom_rank: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "hospitalized" | "er_visit" | "life_threatening" | "disability" | "death";
+            /**
+             * N Reports
+             * @description Số báo cáo có triệu chứng và kết cục này.
+             */
+            n_reports: number;
+            /**
+             * Denominator
+             * @description Số báo cáo khác nhau có triệu chứng (trong tập đang lọc).
+             */
+            denominator: number;
+            /** Pct */
+            pct: number | null;
         };
         /** QualityCheck */
         QualityCheck: {
@@ -546,6 +848,61 @@ export interface components {
             row_count: number | null;
             /** Profiled At */
             profiled_at: string | null;
+        };
+        /** Trend */
+        Trend: {
+            current: components["schemas"]["DateRange"];
+            /** @description Kỳ liền trước, độ dài bằng kỳ hiện tại. */
+            previous: components["schemas"]["DateRange"];
+            /**
+             * Total
+             * @description Số báo cáo khác nhau trong kỳ hiện tại, theo bộ lọc.
+             */
+            total: number;
+            /** Previous Total */
+            previous_total: number;
+            /** Delta */
+            delta: number;
+            /**
+             * Delta Pct
+             * @description 100 * delta / previous_total; null khi previous_total = 0.
+             */
+            delta_pct: number | null;
+            /**
+             * All Reports
+             * @description Mẫu số: mọi báo cáo trong kỳ hiện tại, không áp bộ lọc nào ngoài ngày.
+             */
+            all_reports: number;
+            /** Previous All Reports */
+            previous_all_reports: number;
+            /** Series */
+            series: components["schemas"]["TrendPoint"][];
+        };
+        /** TrendPoint */
+        TrendPoint: {
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "current" | "previous";
+            /**
+             * Recv Month
+             * Format: date
+             * @description Ngày đầu tháng của recvdate (ngày VAERS nhận báo cáo).
+             */
+            recv_month: string;
+            /**
+             * Month Index
+             * @description Thứ tự tháng trong kỳ, từ 0; dùng để chồng hai kỳ lên nhau.
+             */
+            month_index: number;
+            /** N Reports */
+            n_reports: number;
+            /**
+             * Is Partial
+             * @description Tháng chưa đủ: kỳ cắt giữa tháng hoặc dữ liệu chưa tới cuối tháng.
+             */
+            is_partial: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -861,6 +1218,52 @@ export interface operations {
             };
         };
     };
+    trend_explore_trend_get: {
+        parameters: {
+            query?: {
+                /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
+                recv_from?: string | null;
+                /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */
+                recv_to?: string | null;
+                /** @description PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER, UNKNOWN. */
+                manufacturer?: string | null;
+                /** @description Tên sản phẩm vắc xin. */
+                product?: string | null;
+                /** @description Nhóm tuổi, gồm UNKNOWN. */
+                age_group?: string | null;
+                /** @description F, M hoặc 'UNKNOWN / UNSPECIFIED'. */
+                sex?: string | null;
+                /** @description Tên triệu chứng chuẩn (khớp chính xác). */
+                symptom?: string | null;
+                /** @description Chỉ báo cáo có kết cục này. */
+                outcome?: ("hospitalized" | "er_visit" | "life_threatening" | "disability" | "death") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_Trend_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     symptom_frequency_explore_symptom_frequency_get: {
         parameters: {
             query?: {
@@ -895,6 +1298,198 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_list_SymptomFrequency__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    onset_explore_onset_get: {
+        parameters: {
+            query?: {
+                /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
+                recv_from?: string | null;
+                /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */
+                recv_to?: string | null;
+                /** @description PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER, UNKNOWN. */
+                manufacturer?: string | null;
+                /** @description Tên sản phẩm vắc xin. */
+                product?: string | null;
+                /** @description Nhóm tuổi, gồm UNKNOWN. */
+                age_group?: string | null;
+                /** @description F, M hoặc 'UNKNOWN / UNSPECIFIED'. */
+                sex?: string | null;
+                /** @description Tên triệu chứng chuẩn (khớp chính xác). */
+                symptom?: string | null;
+                /** @description Chỉ báo cáo có kết cục này. */
+                outcome?: ("hospitalized" | "er_visit" | "life_threatening" | "disability" | "death") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_Onset_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    outcomes_explore_outcomes_get: {
+        parameters: {
+            query?: {
+                top_n?: number;
+                onset_min_days?: number | null;
+                onset_max_days?: number | null;
+                /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
+                recv_from?: string | null;
+                /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */
+                recv_to?: string | null;
+                /** @description PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER, UNKNOWN. */
+                manufacturer?: string | null;
+                /** @description Tên sản phẩm vắc xin. */
+                product?: string | null;
+                /** @description Nhóm tuổi, gồm UNKNOWN. */
+                age_group?: string | null;
+                /** @description F, M hoặc 'UNKNOWN / UNSPECIFIED'. */
+                sex?: string | null;
+                /** @description Tên triệu chứng chuẩn (khớp chính xác). */
+                symptom?: string | null;
+                /** @description Chỉ báo cáo có kết cục này. */
+                outcome?: ("hospitalized" | "er_visit" | "life_threatening" | "disability" | "death") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_OutcomeCell__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cooccurrence_explore_cooccurrence_get: {
+        parameters: {
+            query?: {
+                top_n?: number;
+                metric?: "count" | "lift";
+                /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
+                recv_from?: string | null;
+                /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */
+                recv_to?: string | null;
+                /** @description PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER, UNKNOWN. */
+                manufacturer?: string | null;
+                /** @description Tên sản phẩm vắc xin. */
+                product?: string | null;
+                /** @description Nhóm tuổi, gồm UNKNOWN. */
+                age_group?: string | null;
+                /** @description F, M hoặc 'UNKNOWN / UNSPECIFIED'. */
+                sex?: string | null;
+                /** @description Tên triệu chứng chuẩn (khớp chính xác). */
+                symptom?: string | null;
+                /** @description Chỉ báo cáo có kết cục này. */
+                outcome?: ("hospitalized" | "er_visit" | "life_threatening" | "disability" | "death") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_Cooccurrence_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    by_group_explore_by_group_get: {
+        parameters: {
+            query?: {
+                x?: "product" | "manufacturer" | "dose_series" | "age_group" | "sex" | "report_year";
+                y?: "product" | "manufacturer" | "dose_series" | "age_group" | "sex" | "report_year";
+                top_n?: number;
+                /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
+                recv_from?: string | null;
+                /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */
+                recv_to?: string | null;
+                /** @description PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER, UNKNOWN. */
+                manufacturer?: string | null;
+                /** @description Tên sản phẩm vắc xin. */
+                product?: string | null;
+                /** @description Nhóm tuổi, gồm UNKNOWN. */
+                age_group?: string | null;
+                /** @description F, M hoặc 'UNKNOWN / UNSPECIFIED'. */
+                sex?: string | null;
+                /** @description Tên triệu chứng chuẩn (khớp chính xác). */
+                symptom?: string | null;
+                /** @description Chỉ báo cáo có kết cục này. */
+                outcome?: ("hospitalized" | "er_visit" | "life_threatening" | "disability" | "death") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_GroupCell__"];
                 };
             };
             /** @description Validation Error */

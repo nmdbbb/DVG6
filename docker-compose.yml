@@ -19,6 +19,9 @@ x-db-env: &db-env
 services:
   db:
     image: postgres:16
+    # Docker mặc định /dev/shm = 64MB; truy vấn song song (hash join trên mart ~3 triệu dòng) cần nhiều hơn,
+    # nếu không báo "could not resize shared memory segment".
+    shm_size: 256mb
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-qtdl}
       POSTGRES_USER: ${POSTGRES_USER:-qtdl}

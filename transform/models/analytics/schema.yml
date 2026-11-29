@@ -79,6 +79,130 @@ models:
       - name: symptom
         description: Tên triệu chứng đã chuẩn hóa.
         data_tests: [not_null]
+      - name: recvdate
+        description: Sao từ mart_report.recvdate để lọc không cần join.
+      - name: recv_month
+        description: Sao từ mart_report.recv_month.
+      - name: age_group
+        description: Sao từ mart_report.age_group.
+      - name: sex
+        description: Sao từ mart_report.sex.
+      - name: numdays
+        description: Sao từ mart_report.numdays (NULL khi khởi phát không hợp lệ).
+      - name: hospital
+        description: Sao từ mart_report.hospital.
+      - name: er_visit
+        description: Sao từ mart_report.er_visit.
+      - name: life_threatening
+        description: Sao từ mart_report.life_threatening.
+      - name: disabled
+        description: Sao từ mart_report.disabled.
+      - name: died
+        description: Sao từ mart_report.died.
+
+  - name: mart_symptom_frequency
+    description: >
+      Đường nhanh của A1 (không bộ lọc): top 50 triệu chứng x nhà sản xuất, mẫu số là số báo cáo của hãng.
+      Số báo cáo, không phải tỷ lệ mắc.
+    columns:
+      - name: symptom
+        description: Tên triệu chứng.
+      - name: symptom_rank
+        description: Thứ hạng theo số báo cáo (1 = nhiều nhất).
+        data_tests: [not_null]
+      - name: manufacturer
+        description: PFIZER-BIONTECH, MODERNA hoặc JANSSEN.
+      - name: n_reports
+        description: Số báo cáo có triệu chứng, trong hãng đó.
+      - name: denominator
+        description: Số báo cáo khác nhau của hãng.
+      - name: pct
+        description: 100 * n_reports / denominator, làm tròn 3 chữ số.
+
+  - name: mart_symptom_outcome
+    description: >
+      Đường nhanh của A10 (không bộ lọc): top 50 triệu chứng x cờ kết cục, mẫu số là số báo cáo có triệu chứng.
+      Số báo cáo, không phải bằng chứng nhân quả.
+    columns:
+      - name: symptom
+        description: Tên triệu chứng.
+      - name: symptom_rank
+        description: Thứ hạng theo số báo cáo (1 = nhiều nhất).
+      - name: outcome
+        description: Cờ kết cục.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [hospitalized, er_visit, life_threatening, disability, death]
+      - name: n_reports
+        description: Số báo cáo có triệu chứng và cờ kết cục.
+      - name: denominator
+        description: Số báo cáo có triệu chứng.
+      - name: pct
+        description: 100 * n_reports / denominator.
+
+  - name: mart_symptom_onset
+    description: >
+      Đường nhanh của A9 (không bộ lọc): top 20 triệu chứng với tứ phân vị số ngày từ tiêm đến khởi phát. Chỉ tính báo
+      cáo có ngày tiêm và khởi phát hợp lệ; khởi phát tính ở mức báo cáo, không có ngày riêng cho từng triệu chứng.
+    columns:
+      - name: symptom
+        description: Tên triệu chứng.
+      - name: symptom_rank
+        description: Thứ hạng theo số báo cáo có ngày hợp lệ (1 = nhiều nhất).
+        data_tests: [not_null]
+      - name: report_count
+        description: Số báo cáo có triệu chứng và ngày tiêm/khởi phát hợp lệ.
+      - name: min_days
+        description: Số ngày nhỏ nhất.
+      - name: q1_days
+        description: Tứ phân vị thứ nhất (percentile_cont 0,25).
+      - name: median_days
+        description: Trung vị.
+      - name: q3_days
+        description: Tứ phân vị thứ ba.
+      - name: max_days
+        description: Số ngày lớn nhất.
+      - name: lower_whisker
+        description: Giá trị nhỏ nhất không thấp hơn Q1 - 1,5 IQR.
+      - name: upper_whisker
+        description: Giá trị lớn nhất không cao hơn Q3 + 1,5 IQR.
+      - name: reports_0_1_day
+        description: Số báo cáo khởi phát 0-1 ngày sau tiêm.
+      - name: reports_2_7_days
+        description: Số báo cáo khởi phát 2-7 ngày.
+      - name: reports_8_30_days
+        description: Số báo cáo khởi phát 8-30 ngày.
+      - name: reports_over_30_days
+        description: Số báo cáo khởi phát hơn 30 ngày.
+
+  - name: mart_symptom_by_group
+    description: >
+      Đường nhanh của A12 (không bộ lọc): top 20 triệu chứng theo mọi cặp chiều (dim_x khác dim_y).
+      Một báo cáo nhiều vắc xin thuộc nhiều nhóm; đây là số báo cáo của nhóm, không phải tỷ lệ mắc.
+    columns:
+      - name: dim_x
+        description: Chiều trục x (product, manufacturer, dose_series, age_group, sex, report_year).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [product, manufacturer, dose_series, age_group, sex, report_year]
+      - name: dim_y
+        description: Chiều trục y.
+      - name: group_x
+        description: Giá trị nhóm trên trục x (UNKNOWN được giữ).
+      - name: group_y
+        description: Giá trị nhóm trên trục y.
+      - name: symptom
+        description: Tên triệu chứng.
+      - name: symptom_rank
+        description: Thứ hạng theo số báo cáo (1 = nhiều nhất).
+      - name: group_reports
+        description: Số báo cáo khác nhau của nhóm (mẫu số).
+      - name: symptom_reports
+        description: Số báo cáo của nhóm có triệu chứng.
+      - name: pct
+        description: 100 * symptom_reports / group_reports.
 
   - name: mart_report_vaccine
     description: >
