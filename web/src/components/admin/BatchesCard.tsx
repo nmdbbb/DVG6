@@ -13,6 +13,16 @@ type Row = ApiResponse<'/admin/batches'>['data'][number];
 const TONE: Record<string, Tone> = { success: 'good', failed: 'critical', running: 'neutral' };
 const statusBadge = (s: string) => <StatusBadge tone={TONE[s] ?? 'neutral'}>{STATUS_LABEL[s] ?? s}</StatusBadge>;
 
+/** Badge trạng thái; lô thất bại đã được nạp lại thành công thì ghi thêm thời điểm đó (lô thất bại vẫn giữ làm lịch sử). */
+const statusWithReload = (s: string, reloadedAt: string | null | undefined) => (
+  <>
+    {statusBadge(s)}
+    {s === 'failed' && reloadedAt && <div className="muted">Đã nạp lại thành công lúc {fmtAsOf(reloadedAt)}</div>}
+  </>
+);
+
+const STOPPED = 'Không ghi nhận (lô dừng giữa chừng)';
+
 function BatchPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const res = useApi(() => apiGet('/admin/batches/{batch_id}', { path: { batch_id: id } }), `admin:batch:${id}`);
   const d = res.data?.data;
@@ -36,7 +46,7 @@ function BatchPanel({ id, onClose }: { id: string; onClose: () => void }) {
               {d.source_name} · {MODE_LABEL[d.source_mode] ?? d.source_mode}
             </dd>
             <dt>Trạng thái</dt>
-            <dd>{statusBadge(d.status)}</dd>
+            <dd>{statusWithReload(d.status, d.reloaded_at)}</dd>
             <dt>Bắt đầu / kết thúc nạp</dt>
             <dd>
               {fmtAsOf(d.started_at)} / {fmtAsOf(d.finished_at)}
@@ -45,9 +55,13 @@ function BatchPanel({ id, onClose }: { id: string; onClose: () => void }) {
             <dt>Dòng lấy về</dt>
             <dd>{fmtInt(d.rows_fetched)}</dd>
             <dt>Dòng mới vào raw</dt>
-            <dd>{fmtInt(d.new_rows)}</dd>
+            <dd>{d.new_rows == null && d.status === 'failed' ? STOPPED : fmtInt(d.new_rows)}</dd>
             <dt>Dòng trùng bỏ qua</dt>
-            <dd>{fmtInt(d.duplicates_skipped)} (đã có trong raw, cùng mã băm nội dung)</dd>
+            <dd>
+              {d.duplicates_skipped == null && d.status === 'failed'
+                ? STOPPED
+                : `${fmtInt(d.duplicates_skipped)} (đã có trong raw, cùng mã băm nội dung)`}
+            </dd>
             <dt>Dung lượng</dt>
             <dd>{d.bytes == null ? '—' : `${fmtInt(d.bytes)} byte`}</dd>
             <dt>Báo cáo trong mart</dt>
@@ -106,7 +120,7 @@ export function BatchesCard() {
       render: (r) => fmtInt(r.duplicates_skipped),
       sortValue: (r) => r.duplicates_skipped,
     },
-    { key: 'status', header: 'Trạng thái', render: (r) => statusBadge(r.status), sortValue: (r) => r.status },
+    { key: 'status', header: 'Trạng thái', render: (r) => statusWithReload(r.status, r.reloaded_at), sortValue: (r) => r.status },
     {
       key: 'detail',
       header: '',

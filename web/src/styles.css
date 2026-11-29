@@ -19,6 +19,9 @@
   --good-ink: #006300;
   --critical-ink: #b42323;
   --warning-ink: #7a5300;
+  /* Tăng/giảm: khác nhau cả về độ sáng (xanh đậm vs cam sáng), không chỉ sắc độ. */
+  --delta-up: #1f5fb0;
+  --delta-down: #f0a15a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -39,6 +42,8 @@
     --good-ink: #0ca30c;
     --critical-ink: #e66767;
     --warning-ink: #fab219;
+    --delta-up: #7fb2f0;
+    --delta-down: #c4501b;
   }
 }
 

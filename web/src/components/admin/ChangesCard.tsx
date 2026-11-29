@@ -4,7 +4,7 @@ import { fmtDeltaPct, fmtFromTo, fmtSigned, shortId } from '../../lib/adminLabel
 import { downloadCsv } from '../../lib/csv';
 import { fmtDay, valueLabel } from '../../lib/exploreLabels';
 import { fmtInt } from '../../lib/format';
-import { chartTokens, cssVar } from '../../lib/theme';
+import { chartTokens } from '../../lib/theme';
 import { useApi } from '../../lib/useApi';
 import { axisStyle, Chart } from '../Chart';
 import { ChartCard } from '../ChartCard';
@@ -27,38 +27,125 @@ interface Range {
 
 const BY_LABEL: Record<By, string> = { age_group: 'Độ tuổi', sex: 'Giới tính' };
 
-/** Màu từng phần: token chart cho ba phần đầu, biến --series-4.. cho các phần sau; "chưa giải thích" luôn màu cảnh báo. */
-function partColors(parts: Part[]): string[] {
-  const t = chartTokens();
-  const palette = [t.series1, t.series2, t.series3, ...[4, 5, 6, 7, 8].map((i) => cssVar(`--series-${i}`))];
-  let next = 0;
-  return parts.map((p) => {
-    if (p.kind === 'unexplained') return t.critical;
-    if (p.kind === 'dedup') return t.muted;
-    return palette[next++ % palette.length];
-  });
+type Tokens = ReturnType<typeof chartTokens>;
+
+/** Màu theo dấu: tăng / giảm khác nhau về độ sáng; 0 dùng màu trung tính. */
+const signColor = (delta: number, t: Tokens) => (delta > 0 ? t.increase : delta < 0 ? t.decrease : t.muted);
+
+/** Chữ trắng hoặc đen, tùy độ sáng của màu thanh (hex #rrggbb), để nhãn đặt trong thanh luôn đọc được. */
+function inkOn(hex: string): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return '#111111';
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? '#111111' : '#ffffff';
 }
 
-export const buildChangesOption = (parts: Part[], colors: string[]) => (t: ReturnType<typeof chartTokens>) => ({
-  animation: false,
-  grid: { left: 8, right: 16, top: 8, bottom: 64, containLabel: true },
-  legend: { type: 'scroll', bottom: 0, icon: 'roundRect', itemWidth: 12, itemHeight: 12, textStyle: { color: t.textSecondary, fontSize: 12 } },
-  tooltip: {
-    trigger: 'item',
-    confine: true,
-    formatter: (p: { seriesName: string; value: number }) => `${p.seriesName}<br/>${fmtSigned(p.value)} báo cáo`,
-  },
-  xAxis: { type: 'value', name: 'Thay đổi số báo cáo (kỳ này trừ kỳ trước)', nameLocation: 'middle', nameGap: 28, nameTextStyle: { color: t.muted, fontSize: 11 }, ...axisStyle(t) },
-  yAxis: { type: 'category', data: ['Thay đổi'], axisTick: { show: false }, axisLine: { lineStyle: { color: t.axis } }, axisLabel: { show: false } },
-  series: parts.map((p, i) => ({
-    type: 'bar',
-    stack: 'delta',
-    name: `${p.label} (${fmtSigned(p.delta)})`,
-    data: [p.delta],
-    barWidth: 40,
-    itemStyle: { color: colors[i] },
-  })),
-});
+/** Cận trục và bước chia tròn (1, 2, 5 × 10^k) bao trùm [lo, hi], chừa chỗ cho nhãn giá trị ngoài đầu thanh. */
+export function niceAxis(lo: number, hi: number): { min: number; max: number; step: number } {
+  const span = Math.max(hi - lo, 1);
+  const raw = (span * 1.3) / 5;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const step = ([1, 2, 5, 10].find((m) => m * pow >= raw) ?? 10) * pow;
+  return {
+    min: lo < 0 ? Math.floor((lo * 1.18) / step) * step : 0,
+    max: hi > 0 ? Math.ceil((hi * 1.18) / step) * step : 0,
+    step,
+  };
+}
+
+const BAR_ROW = 34;
+/** Số thanh + 1 dòng cách + dòng tổng. */
+export const changesChartHeight = (n: number) => 96 + (n + 2) * BAR_ROW;
+const TOTAL_LABEL = 'Tổng thay đổi';
+
+/**
+ * Biểu đồ thanh phân kỳ: mỗi phần một thanh (giảm sang trái, tăng sang phải), xếp theo |đóng góp| giảm dần,
+ * tách bằng một dòng cách khỏi dòng cuối "Tổng thay đổi" (màu trung tính, bằng delta).
+ */
+export const buildChangesOption = (parts: Part[], total: number, labelOf: (p: Part) => string) => (t: Tokens) => {
+  const order = [...parts].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  const deltas = [...order.map((p) => p.delta), total];
+  const { min, max, step } = niceAxis(Math.min(0, ...deltas), Math.max(0, ...deltas));
+  const span = max - min;
+  const gapIndex = order.length;
+  const categories = [...order.map(labelOf), '', TOTAL_LABEL];
+
+  const item = (value: number, color: string, bold = false) => {
+    const long = Math.abs(value) / span > 0.6;
+    return {
+      value,
+      itemStyle: { color },
+      label: {
+        position: long ? (value < 0 ? 'insideLeft' : 'insideRight') : value < 0 ? 'left' : 'right',
+        color: long ? inkOn(color) : t.text,
+        fontWeight: bold ? 700 : 400,
+      },
+    };
+  };
+
+  return {
+    animation: false,
+    grid: { left: 8, right: 24, top: 12, bottom: 44, containLabel: true },
+    tooltip: {
+      trigger: 'item',
+      confine: true,
+      backgroundColor: t.surface,
+      borderColor: t.axis,
+      borderWidth: 1,
+      textStyle: { color: t.text, fontSize: 12 },
+      extraCssText: 'opacity:1;box-shadow:0 4px 14px rgba(0,0,0,0.25);',
+      // Đặt phía trên con trỏ để không che thanh đang trỏ; hết chỗ thì xuống dưới.
+      position: (pt: number[], _p: unknown, _d: unknown, _r: unknown, size: { contentSize: number[]; viewSize: number[] }) => {
+        const [w, h] = size.contentSize;
+        const x = Math.min(Math.max(pt[0] - w / 2, 0), size.viewSize[0] - w);
+        const y = pt[1] - h - 16 >= 0 ? pt[1] - h - 16 : pt[1] + 16;
+        return [x, y];
+      },
+      formatter: (p: { dataIndex: number }) => {
+        if (p.dataIndex === gapIndex) return '';
+        if (p.dataIndex > gapIndex) return `${TOTAL_LABEL}<br/>${fmtSigned(total)} báo cáo (kỳ này trừ kỳ trước)`;
+        const part = order[p.dataIndex];
+        return `${labelOf(part)}<br/>Đóng góp: ${fmtSigned(part.delta)} báo cáo<br/>Kỳ trước → kỳ này: ${fmtFromTo(part.previous, part.current)}`;
+      },
+    },
+    xAxis: {
+      type: 'value',
+      min,
+      max,
+      interval: step,
+      name: 'Thay đổi số báo cáo (kỳ này trừ kỳ trước)',
+      nameLocation: 'middle',
+      nameGap: 28,
+      nameTextStyle: { color: t.muted, fontSize: 11 },
+      ...axisStyle(t),
+    },
+    yAxis: {
+      type: 'category',
+      inverse: true,
+      data: categories,
+      axisTick: { show: false },
+      axisLine: { onZero: false, lineStyle: { color: t.axis } },
+      axisLabel: { color: t.textSecondary, fontSize: 12, interval: 0 },
+    },
+    series: [
+      {
+        type: 'bar',
+        barMaxWidth: 22,
+        data: [...order.map((p) => item(p.delta, signColor(p.delta, t))), { value: null }, item(total, t.muted, true)],
+        label: { show: true, formatter: (p: { value: number | null }) => (p.value == null ? '' : fmtSigned(p.value)), fontSize: 12 },
+        markLine: {
+          silent: true,
+          symbol: 'none',
+          label: { show: false },
+          data: [
+            { xAxis: 0, lineStyle: { color: t.axis, type: 'solid' } },
+            { yAxis: gapIndex, lineStyle: { color: t.grid, type: 'solid' } },
+          ],
+        },
+      },
+    ],
+  };
+};
 
 interface ContributorsProps {
   part: Part;
@@ -155,8 +242,10 @@ export function ChangesCard() {
     `admin:changes:${JSON.stringify([range, view, by, symptom, !!callable])}`,
   );
   const d = res.data?.data;
-  const colors = useMemo(() => (d ? partColors(d.parts) : []), [d]);
-  const option = useMemo(() => (d ? buildChangesOption(d.parts, colors) : undefined), [d, colors]);
+  const option = useMemo(
+    () => (d ? buildChangesOption(d.parts, d.delta, (p) => (p.kind === 'group' ? valueLabel(by, p.key) : p.label)) : undefined),
+    [d, by],
+  );
 
   const dateInput = (key: keyof Range, label: string) => (
     <label>
@@ -212,7 +301,13 @@ export function ChangesCard() {
       header: view === 'drivers' ? BY_LABEL[by] : 'Phần',
       render: (p) => (
         <span className="swatch-label">
-          <span className="swatch" style={{ background: colors[d?.parts.indexOf(p) ?? 0] }} aria-hidden="true" />
+          <span
+            style={{ color: p.delta > 0 ? 'var(--delta-up)' : p.delta < 0 ? 'var(--delta-down)' : 'var(--text-muted)', fontWeight: 700 }}
+            role="img"
+            aria-label={p.delta > 0 ? 'tăng' : p.delta < 0 ? 'giảm' : 'không đổi'}
+          >
+            {p.delta > 0 ? '▲' : p.delta < 0 ? '▼' : '–'}
+          </span>
           {p.kind === 'group' ? valueLabel(by, p.key) : p.label}
           {p.batch_status && p.batch_status !== 'success' && <StatusBadge tone="warning">{p.batch_status}</StatusBadge>}
         </span>
@@ -254,6 +349,7 @@ export function ChangesCard() {
         ]}
         notes={[
           d?.scope_note,
+          'Màu thanh theo dấu: ▲ xanh đậm là tăng, ▼ cam là giảm so với kỳ trước. Thanh “Tổng thay đổi” (xám) bằng tổng các phần.',
           view === 'drivers' && 'Độ tuổi và giới tính loại trừ nhau trong một báo cáo nên các phần cộng đúng bằng thay đổi. Hãng vắc xin không dùng ở đây vì một báo cáo có thể ghi nhiều hãng.',
           view === 'source' && 'Mỗi lô là chênh lệch số báo cáo hợp lệ nhận được trước khi khử trùng lặp; phần “Loại do trùng lặp” trừ đi số báo cáo trùng đã bị loại. Dữ liệu VAERS hiện chỉ đến từ một lô nạp nên thường chỉ có một thanh lô.',
           d?.complete && 'Đã đối soát đủ: không còn phần “chưa giải thích”.',
@@ -270,7 +366,11 @@ export function ChangesCard() {
             ) : (
               <StatusBadge tone="warning">Giải thích chưa đầy đủ</StatusBadge>
             )}
-            <Chart option={option} height={190} ariaLabel="Biểu đồ cột chồng đóng góp của từng phần vào thay đổi số báo cáo" />
+            <Chart
+              option={option}
+              height={changesChartHeight(d.parts.length)}
+              ariaLabel={`Biểu đồ thanh phân kỳ: đóng góp của từng phần vào thay đổi ${fmtSigned(d.delta)} báo cáo giữa hai kỳ`}
+            />
             <DataTable rows={d.parts} columns={columns} rowKey={(p) => p.key} />
           </>
         )}

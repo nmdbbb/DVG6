@@ -9,8 +9,13 @@ from sqlalchemy import Connection, text
 BATCH_SQL = """
     select batch_id, source_name, source_mode, started_at, finished_at, status, rows_fetched,
            row_count, bytes, error_message,
-           extract(epoch from finished_at - started_at)::float as duration_seconds
-    from meta.ingestion_batch
+           extract(epoch from finished_at - started_at)::float as duration_seconds,
+           case when b.status = 'failed' then (
+               select min(s.finished_at) from meta.ingestion_batch s
+               where s.source_name = b.source_name and s.status = 'success'
+                 and s.started_at > b.started_at
+           ) end as reloaded_at
+    from meta.ingestion_batch b
     where (cast(:source as text) is null or source_name = :source)
       and (cast(:status as text) is null or status = :status)
       and (cast(:mode as text) is null or source_mode = :mode)

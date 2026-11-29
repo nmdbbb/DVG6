@@ -5,6 +5,7 @@
 // ném ngay lúc vẽ, nên bắt được ở build chứ không chỉ khi mở trình duyệt.
 import * as echarts from 'echarts';
 import type { ApiResponse } from '../api/client';
+import { buildChangesOption, niceAxis } from '../components/admin/ChangesCard';
 import { withBase } from '../components/Chart';
 import { buildCooccurrence } from '../components/explore/CooccurrenceCard';
 import { buildFrequencyOption } from '../components/explore/FrequencyCard';
@@ -30,7 +31,19 @@ const tokens: Tokens = {
   grid: '#e1e0d9',
   axis: '#c3c2b7',
   surface: '#fcfcfb',
+  increase: '#1f5fb0',
+  decrease: '#f0a15a',
 };
+
+type AdminPart = ApiResponse<'/admin/changes'>['data']['parts'][number];
+const adminPart = (key: string, delta: number): AdminPart => ({
+  key,
+  kind: 'group',
+  label: key,
+  delta,
+  current: Math.max(delta, 0),
+  previous: Math.max(-delta, 0),
+});
 
 // ---- dữ liệu mẫu (đúng kiểu API) ----
 const month = (i: number) => `2021-${String(i).padStart(2, '0')}-01`;
@@ -129,7 +142,22 @@ const cases: [string, OptionFn][] = [
   ['A11 số cặp (có đường chéo xám)', buildCooccurrence(cooc('count'), 'count').option],
   ['A11 lift (đường chéo null)', buildCooccurrence(cooc('lift'), 'lift').option],
   ['A11 (rỗng)', buildCooccurrence(undefined, 'count').option],
+  ['admin: yếu tố đóng góp (âm và dương)', buildChangesOption([adminPart('18-29', -135940), adminPart('30-49', 47282), adminPart('UNKNOWN', -16745)], -105403, (p) => p.label)],
+  ['admin: chỉ âm', buildChangesOption([adminPart('A', -500)], -500, (p) => p.label)],
+  ['admin: toàn 0', buildChangesOption([adminPart('A', 0)], 0, (p) => p.label)],
 ];
+
+// niceAxis: cận và bước tròn, bao trùm dữ liệu
+for (const [lo, hi] of [[-135940, 47282], [-3, 0], [0, 7], [0, 0]] as const) {
+  const a = niceAxis(lo, hi);
+  const k = Math.log10(a.step);
+  const mant = a.step / 10 ** Math.floor(k);
+  if (a.min > lo || a.max < hi || ![1, 2, 5, 10].includes(Math.round(mant)) || a.min % a.step !== 0 || a.max % a.step !== 0) {
+    console.error(`  FAIL niceAxis(${lo}, ${hi}) = ${JSON.stringify(a)}`);
+    process.exit(1);
+  }
+}
+console.log('  ok   niceAxis (cận tròn, bao trùm dữ liệu)');
 
 // binHistogram: 0..30 từng ngày + một cột gộp, tổng không đổi
 const binned = binHistogram(onsetHist);

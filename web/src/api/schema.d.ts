@@ -682,6 +682,11 @@ export interface components {
             /** Error Message */
             error_message: string | null;
             /**
+             * Reloaded At
+             * @description Chỉ với lô thất bại: lúc kết thúc của lô thành công đầu tiên cùng nguồn bắt đầu sau lô này (đã nạp lại). Lô thất bại vẫn là lịch sử.
+             */
+            reloaded_at?: string | null;
+            /**
              * New Rows
              * @description Dòng mới được ghi vào raw (row_count).
              */
@@ -722,6 +727,11 @@ export interface components {
             duration_seconds: number | null;
             /** Error Message */
             error_message: string | null;
+            /**
+             * Reloaded At
+             * @description Chỉ với lô thất bại: lúc kết thúc của lô thành công đầu tiên cùng nguồn bắt đầu sau lô này (đã nạp lại). Lô thất bại vẫn là lịch sử.
+             */
+            reloaded_at?: string | null;
             /**
              * New Rows
              * @description Dòng mới được ghi vào raw (row_count).

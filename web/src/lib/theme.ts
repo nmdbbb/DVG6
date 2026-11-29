@@ -17,5 +17,7 @@ export function chartTokens() {
     grid: cssVar('--grid'),
     axis: cssVar('--axis'),
     surface: cssVar('--surface-1'),
+    increase: cssVar('--delta-up'),
+    decrease: cssVar('--delta-down'),
   };
 }

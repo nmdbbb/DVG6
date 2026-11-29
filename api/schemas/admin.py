@@ -75,6 +75,10 @@ class AdminSummary(BaseModel):
 
 
 class AdminBatch(Batch):
+    reloaded_at: datetime | None = Field(
+        default=None,
+        description="Chỉ với lô thất bại: lúc kết thúc của lô thành công đầu tiên cùng nguồn bắt đầu sau lô này (đã nạp lại). Lô thất bại vẫn là lịch sử.",
+    )
     new_rows: int | None = Field(description="Dòng mới được ghi vào raw (row_count).")
     duplicates_skipped: int | None = Field(
         description="Dòng đã có trong raw (cùng _row_hash) nên bỏ qua: rows_fetched trừ row_count."

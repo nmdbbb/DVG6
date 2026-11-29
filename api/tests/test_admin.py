@@ -107,6 +107,23 @@ def test_batches(admin_client):
     assert admin_client.get("/admin/batches", params={"limit": 0}).status_code == 422
 
 
+def test_batches_reloaded_at_only_on_failed(admin_client):
+    data = assert_envelope(admin_client.get("/admin/batches", params={"limit": 100}).json())
+    for b in data:
+        assert "reloaded_at" in b
+        if b["status"] != "failed":
+            assert b["reloaded_at"] is None
+        elif b["reloaded_at"] is not None:
+            later = [
+                x
+                for x in data
+                if x["source_name"] == b["source_name"]
+                and x["status"] == "success"
+                and x["started_at"] > b["started_at"]
+            ]
+            assert later, "reloaded_at có nhưng không có lô thành công nào sau lô thất bại"
+
+
 def test_batch_detail(admin_client):
     first = assert_envelope(admin_client.get("/admin/batches", params={"limit": 1}).json())[0]
     d = assert_envelope(admin_client.get(f"/admin/batches/{first['batch_id']}").json())
