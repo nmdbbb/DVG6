@@ -14,24 +14,13 @@ mart_symptom_outcome, mart_symptom_pairs, mart_symptom_by_group); có bộ lọc
 
 from __future__ import annotations
 
-from dataclasses import asdict
 from datetime import date, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy import Connection, text
 
-from api.cache import cached
 from api.deps import get_conn, require_role
-from api.explore_sql import (
-    OUTCOME_COLUMN,
-    OUTCOMES,
-    Filters,
-    get_filters,
-    latest_as_of,
-    predicates,
-    where_sql,
-)
 from api.schemas.common import Envelope, envelope
 from api.schemas.explore import (
     Cooccurrence,
@@ -44,6 +33,16 @@ from api.schemas.explore import (
     Summary,
     SymptomFrequency,
     Trend,
+)
+from api.services.query import (
+    OUTCOME_COLUMN,
+    OUTCOMES,
+    Filters,
+    fetch_rows,
+    get_filters,
+    predicates,
+    run_cached,
+    where_sql,
 )
 
 router = APIRouter(tags=["explore"], dependencies=[Depends(require_role("doctor", "admin"))])
@@ -66,17 +65,6 @@ GROUP_EXPR = {
 }
 
 
-def _run(conn: Connection, endpoint: str, f: Filters, extra: dict, compute) -> tuple[Any, Any]:
-    """Cache theo (endpoint, tham số, as_of). Trả về (data, as_of)."""
-    as_of = latest_as_of(conn)
-    data = cached(endpoint, {**asdict(f), **extra}, as_of, compute)
-    return data, as_of
-
-
-def _rows(conn: Connection, sql: str, params: dict) -> list[dict]:
-    return [dict(r) for r in conn.execute(text(sql), params).mappings().all()]
-
-
 # ---------------------------------------------------------------- dimensions
 
 
@@ -97,7 +85,7 @@ def dimension_values(
     conn: Connection = Depends(get_conn),
 ):
     def compute():
-        return _rows(
+        return fetch_rows(
             conn,
             """
             select value, label, n_reports
@@ -110,7 +98,9 @@ def dimension_values(
             {"dim": dim, "q": q, "limit": limit},
         )
 
-    data, as_of = _run(conn, "dimensions", Filters(), {"dim": dim, "q": q, "limit": limit}, compute)
+    data, as_of = run_cached(
+        conn, "dimensions", Filters(), {"dim": dim, "q": q, "limit": limit}, compute
+    )
     return envelope(data, "analytics.mart_dimension_value", as_of)
 
 
@@ -221,7 +211,7 @@ def _trend(conn: Connection, f: Filters) -> dict:
             select 'previous', cast(:prev_from as date), cast(:prev_to as date)
         )
     """
-    series = _rows(
+    series = fetch_rows(
         conn,
         f"""
         with {periods},
@@ -294,7 +284,7 @@ def _trend(conn: Connection, f: Filters) -> dict:
     ),
 )
 def trend(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn)):
-    data, as_of = _run(conn, "trend", f, {}, lambda: _trend(conn, f))
+    data, as_of = run_cached(conn, "trend", f, {}, lambda: _trend(conn, f))
     env = envelope(data, "analytics.mart_report", as_of)
     env["meta"]["row_count"] = len(data["series"])
     return env
@@ -312,7 +302,7 @@ def trend(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn
     ),
 )
 def period(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn)):
-    data, as_of = _run(
+    data, as_of = run_cached(
         conn, "period", f.without_other(), {}, lambda: _period_out(_periods(conn, f))
     )
     return envelope(data, "analytics.mart_report", as_of)
@@ -375,7 +365,7 @@ def _summary(conn: Connection, f: Filters) -> dict:
     ),
 )
 def summary(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn)):
-    data, as_of = _run(conn, "summary", f, {}, lambda: _summary(conn, f))
+    data, as_of = run_cached(conn, "summary", f, {}, lambda: _summary(conn, f))
     return envelope(data, "analytics.mart_report", as_of)
 
 
@@ -384,7 +374,7 @@ def summary(f: Filters = Depends(get_filters), conn: Connection = Depends(get_co
 
 def _a1(conn: Connection, f: Filters, top_n: int, *, fast: bool = True) -> list[dict]:
     if fast and f.unfiltered:
-        return _rows(
+        return fetch_rows(
             conn,
             """
             select symptom, manufacturer, n_reports, denominator, pct
@@ -399,7 +389,7 @@ def _a1(conn: Connection, f: Filters, top_n: int, *, fast: bool = True) -> list[
     if f.symptom:
         sw.append("s.symptom = :symptom")
         sp["symptom"] = f.symptom
-    return _rows(
+    return fetch_rows(
         conn,
         f"""
         with cohort as (select r.report_key from analytics.mart_report r{where_sql(cw)}),
@@ -457,7 +447,7 @@ def symptom_frequency(
     f: Filters = Depends(get_filters),
     conn: Connection = Depends(get_conn),
 ):
-    data, as_of = _run(conn, "a1", f, {"top_n": top_n}, lambda: _a1(conn, f, top_n))
+    data, as_of = run_cached(conn, "a1", f, {"top_n": top_n}, lambda: _a1(conn, f, top_n))
     return envelope(data, "analytics.mart_report_symptom", as_of)
 
 
@@ -474,7 +464,7 @@ def _onset_stats(
 ) -> list[dict]:
     """Thống kê khởi phát: top 5 (only_symptom=False) hoặc đúng `f.symptom` (True). numdays đã loại ngày không hợp lệ."""
     if fast and not only_symptom and f.unfiltered_except_symptom:
-        return _rows(
+        return fetch_rows(
             conn,
             f"select {_ONSET_COLS} from analytics.mart_symptom_onset where symptom_rank <= 5 order by symptom_rank",
             {},
@@ -485,7 +475,7 @@ def _onset_stats(
         clauses.append("s.symptom = :sel")
         p["sel"] = f.symptom
     p["lim"] = 1 if only_symptom else 5
-    return _rows(
+    return fetch_rows(
         conn,
         f"""
         with v as (
@@ -542,7 +532,7 @@ def _a9(conn: Connection, f: Filters, *, fast: bool = True) -> dict:
         hw, hp = predicates(f, "s")
         hw = ["s.numdays is not null", "s.symptom = :sel", *hw]
         hp["sel"] = f.symptom
-        histogram = _rows(
+        histogram = fetch_rows(
             conn,
             "select s.numdays::int as day, count(*)::bigint as n_reports "
             f"from analytics.mart_report_symptom s{where_sql(hw)} group by s.numdays order by s.numdays",
@@ -572,7 +562,7 @@ def _a9(conn: Connection, f: Filters, *, fast: bool = True) -> dict:
     ),
 )
 def onset(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn)):
-    data, as_of = _run(conn, "a9", f, {}, lambda: _a9(conn, f))
+    data, as_of = run_cached(conn, "a9", f, {}, lambda: _a9(conn, f))
     env = envelope(data, "analytics.mart_report_symptom", as_of)
     env["meta"]["row_count"] = len(data["top"])
     return env
@@ -592,7 +582,7 @@ def _a10(
 ) -> list[dict]:
     order = {o: i for i, o in enumerate(OUTCOMES)}
     if fast and f.unfiltered and onset_min is None and onset_max is None:
-        rows = _rows(
+        rows = fetch_rows(
             conn,
             """
             select symptom, symptom_rank, outcome, n_reports, denominator, pct
@@ -616,7 +606,7 @@ def _a10(
     flags = ", ".join(
         f"count(*) filter (where s.{col})::bigint as {name}" for name, col in OUTCOME_COLUMN.items()
     )
-    base = _rows(
+    base = fetch_rows(
         conn,
         f"""
         select s.symptom, count(*)::bigint as denominator, {flags}
@@ -650,7 +640,7 @@ def _a10(
     summary="A10: tỷ lệ báo cáo có cờ kết cục theo triệu chứng",
     description=(
         "Với top `top_n` triệu chứng trong tập đang lọc: số báo cáo (a) trên số báo cáo có triệu chứng (b) và % "
-        "cho từng cờ nhập viện, cấp cứu, đe dọa tính mạng, tàn tật, tử vong. Mẫu số từng triệu chứng = số báo cáo "
+        "cho từng cờ nhập viện, cấp cứu, đe dọa tính mạng, khuyết tật, tử vong. Mẫu số từng triệu chứng = số báo cáo "
         "khác nhau có triệu chứng đó trong tập đang lọc. `onset_min_days`/`onset_max_days` giới hạn số ngày từ tiêm "
         "đến khởi phát (bỏ qua báo cáo thiếu ngày hợp lệ).\n\n"
         "`symptom` CHỌN TRIỆU CHỨNG ĐƯỢC HIỂN THỊ (chỉ trả triệu chứng đó). `outcome` vẫn lọc tập báo cáo. "
@@ -670,7 +660,7 @@ def outcomes(
         and onset_min_days > onset_max_days
     ):
         raise HTTPException(422, "onset_min_days phải nhỏ hơn hoặc bằng onset_max_days.")
-    data, as_of = _run(
+    data, as_of = run_cached(
         conn,
         "a10",
         f,
@@ -685,7 +675,7 @@ def outcomes(
 
 def _a11(conn: Connection, f: Filters, top_n: int, metric: str, *, fast: bool = True) -> dict:
     if fast and f.unfiltered:
-        pairs = _rows(
+        pairs = fetch_rows(
             conn,
             """
             select symptom_a, symptom_b, rank_a, rank_b, co_reports, reports_with_a, reports_with_b, total_reports
@@ -706,7 +696,7 @@ def _a11(conn: Connection, f: Filters, top_n: int, metric: str, *, fast: bool = 
         total = conn.execute(
             text(f"select count(*) from analytics.mart_report r{where_sql(rw)}"), rp
         ).scalar()
-        rows = _rows(
+        rows = fetch_rows(
             conn,
             f"""
             with filtered as (
@@ -780,7 +770,7 @@ def cooccurrence(
     f: Filters = Depends(get_filters),
     conn: Connection = Depends(get_conn),
 ):
-    data, as_of = _run(
+    data, as_of = run_cached(
         conn, "a11", f, {"top_n": top_n, "metric": metric}, lambda: _a11(conn, f, top_n, metric)
     )
     env = envelope(
@@ -799,7 +789,7 @@ def _a12(
     conn: Connection, f: Filters, x: str, y: str, top_n: int, *, fast: bool = True
 ) -> list[dict]:
     if fast and f.unfiltered:
-        return _rows(
+        return fetch_rows(
             conn,
             """
             select group_x, group_y, symptom, group_reports, symptom_reports, pct
@@ -819,7 +809,7 @@ def _a12(
         vjoin += " and v.manufacturer = :manufacturer"
     if f.product:
         vjoin += " and v.product = :product"
-    return _rows(
+    return fetch_rows(
         conn,
         f"""
         with r as (
@@ -882,7 +872,7 @@ def by_group(
 ):
     if x == y:
         raise HTTPException(422, "x và y phải là hai chiều khác nhau.")
-    data, as_of = _run(
+    data, as_of = run_cached(
         conn, "a12", f, {"x": x, "y": y, "top_n": top_n}, lambda: _a12(conn, f, x, y, top_n)
     )
     return envelope(

@@ -1,0 +1,27 @@
+/* Trang bác sĩ: cỡ chữ 15px chỉ áp trong .doctor-page. Dùng token màu của styles.css. */
+.doctor-page { font-size: 15px; }
+.doctor-page .card-sub, .doctor-page .card-note, .doctor-page .card-foot { font-size: 13px; }
+.doctor-banner { position: sticky; top: 0; z-index: 20; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--warning-ink); border-radius: 8px; background: var(--surface-1); color: var(--warning-ink); font-weight: 600; }
+.doctor-head h1 { margin-bottom: 4px; }
+.doctor-head p { margin: 2px 0; }
+.doctor-adminnote { color: var(--text-secondary); font-size: 13px; }
+.doctor-form { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+.doctor-field { display: flex; flex-direction: column; gap: 4px; min-width: 170px; }
+.doctor-field-wide { flex: 1 1 320px; }
+.doctor-field > span { font-size: 13px; color: var(--text-secondary); }
+.doctor-field select { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--axis); background: var(--surface-1); color: var(--text-primary); }
+.doctor-field select:focus-visible, .btn-primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn-primary { font: inherit; font-weight: 600; padding: 7px 18px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.doctor-basis { flex-basis: 100%; font-size: 13px; }
+.doctor-basis p { margin: 2px 0; }
+.doctor-empty h2 { margin-top: 0; }
+.doctor-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.hbar { display: grid; grid-template-columns: minmax(120px, 34%) 1fr minmax(120px, auto); gap: 10px; align-items: center; font-size: 14px; }
+.hbar-track { height: 12px; background: var(--grid); border-radius: 6px; overflow: hidden; }
+.hbar-fill { display: block; height: 100%; background: var(--series-1); border-radius: 6px; }
+.hbar-caption { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hbar-strong { padding-top: 8px; border-top: 1px solid var(--grid); font-weight: 600; }
+.hbar-strong .hbar-fill { background: var(--series-2); }
+@media (max-width: 640px) { .hbar { grid-template-columns: 1fr; gap: 2px; } }

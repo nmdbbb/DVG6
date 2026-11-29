@@ -6,6 +6,7 @@ import { useAuth } from './lib/auth';
 import { homeFor, ROLE_LABEL, ROLE_ROUTES } from './lib/permissions';
 import { Analysis } from './pages/Analysis';
 import { Catalog } from './pages/Catalog';
+import { Doctor } from './pages/Doctor';
 import { Explore } from './pages/Explore';
 import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
@@ -15,7 +16,9 @@ import { Placeholder } from './pages/Placeholder';
 // Trang theo path. Ai được vào do lib/permissions.ts quyết định (RequireRole + menu cùng đọc ở đó).
 const PAGES: Record<string, ReactNode> = {
   '/doctor': (
-    <Placeholder title="Tra cứu triệu chứng" milestone="phần sau" todo="Bác sĩ tra cứu triệu chứng sau tiêm." />
+    <ErrorBoundary title="Tra cứu triệu chứng">
+      <Doctor />
+    </ErrorBoundary>
   ),
   '/admin': (
     <Placeholder

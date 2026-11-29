@@ -26,7 +26,6 @@ export function valueLabel(dim: string, value: string): string {
   if (value === 'UNKNOWN') return 'Không rõ (UNKNOWN)';
   if (value === 'UNKNOWN / UNSPECIFIED') return 'Không rõ / không xác định';
   if (dim === 'sex') return SEX[value] ?? value;
-  if (dim === 'outcome') return OUTCOME_LABEL[value as Outcome] ?? value;
   if (dim === 'dose_series' && /^\d+$/.test(value)) return `Mũi ${value}`;
   return value;
 }

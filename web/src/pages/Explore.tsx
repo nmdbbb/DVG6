@@ -12,7 +12,7 @@ import { OutcomesCard } from '../components/explore/OutcomesCard';
 import { StatCards } from '../components/explore/StatCards';
 import { TrendCard } from '../components/explore/TrendCard';
 import { OUTCOMES, useExploreFilters } from '../lib/exploreFilters';
-import { fmtDay, fmtRange, OUTCOME_LABEL, valueLabel } from '../lib/exploreLabels';
+import { fmtDay, fmtRange, valueLabel } from '../lib/exploreLabels';
 import { fmtAsOf, fmtInt } from '../lib/format';
 import { useCan } from '../lib/permissions';
 import { useApi } from '../lib/useApi';
@@ -67,7 +67,7 @@ export function Explore() {
   const outcomes = useDimension('outcome');
 
   const outcomeRows: DimRow[] =
-    outcomes.data?.data ?? OUTCOMES.map((o) => ({ value: o, label: OUTCOME_LABEL[o], n_reports: 0 }));
+    outcomes.data?.data ?? [];
   const filterDefs: AnyFilterDef[] = [
     // Ô ngày hiện kỳ hiệu lực; sửa một đầu thì đặt cả hai đầu (đầu kia lấy từ kỳ đang hiện), bỏ trống thì về kỳ mặc định.
     {
@@ -108,7 +108,7 @@ export function Explore() {
         { value: '', label: 'Mọi kết cục' },
         ...outcomeRows
           .filter((r) => (OUTCOMES as readonly string[]).includes(r.value))
-          .map((r) => ({ value: r.value, label: `${OUTCOME_LABEL[r.value as (typeof OUTCOMES)[number]]}${r.n_reports ? ` (${fmtInt(r.n_reports)})` : ''}` })),
+          .map((r) => ({ value: r.value, label: `${r.label}${r.n_reports ? ` (${fmtInt(r.n_reports)})` : ''}` })),
       ],
     },
   ];

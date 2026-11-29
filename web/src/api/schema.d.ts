@@ -298,7 +298,7 @@ export interface paths {
         };
         /**
          * A10: tỷ lệ báo cáo có cờ kết cục theo triệu chứng
-         * @description Với top `top_n` triệu chứng trong tập đang lọc: số báo cáo (a) trên số báo cáo có triệu chứng (b) và % cho từng cờ nhập viện, cấp cứu, đe dọa tính mạng, tàn tật, tử vong. Mẫu số từng triệu chứng = số báo cáo khác nhau có triệu chứng đó trong tập đang lọc. `onset_min_days`/`onset_max_days` giới hạn số ngày từ tiêm đến khởi phát (bỏ qua báo cáo thiếu ngày hợp lệ).
+         * @description Với top `top_n` triệu chứng trong tập đang lọc: số báo cáo (a) trên số báo cáo có triệu chứng (b) và % cho từng cờ nhập viện, cấp cứu, đe dọa tính mạng, khuyết tật, tử vong. Mẫu số từng triệu chứng = số báo cáo khác nhau có triệu chứng đó trong tập đang lọc. `onset_min_days`/`onset_max_days` giới hạn số ngày từ tiêm đến khởi phát (bỏ qua báo cáo thiếu ngày hợp lệ).
          *
          *     `symptom` CHỌN TRIỆU CHỨNG ĐƯỢC HIỂN THỊ (chỉ trả triệu chứng đó). `outcome` vẫn lọc tập báo cáo. Đây là cờ trong báo cáo, không phải kết luận nhân quả. Không có bộ lọc: đọc mart_symptom_outcome.
          */
@@ -407,6 +407,26 @@ export interface paths {
          * @description Rỗng (data=[]) khi chưa có mô hình active; ngược lại một phần tử gồm metric trên tập holdout theo thời gian.
          */
         get: operations["model_analysis_model_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/doctor/symptom-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hồ sơ một triệu chứng sau tiêm cho bác sĩ
+         * @description Một lần gọi trả: `n` báo cáo có triệu chứng (theo bối cảnh hãng, nhóm tuổi, giới tính tùy chọn); mức độ nghiêm trọng (từng cờ và NGHIÊM TRỌNG = nhập viện HOẶC đe dọa tính mạng HOẶC khuyết tật HOẶC tử vong, cấp cứu không tính, mẫu số = n); thời gian khởi phát (trung vị, Q1, Q3, % trong 7 ngày đầu, histogram 0 đến 21+ ngày; mẫu số = báo cáo có ngày hợp lệ); % báo cáo có triệu chứng theo nhóm `by` (bộ lọc cùng chiều với `by` bị bỏ; một báo cáo ghi nhiều hãng vắc xin được tính ở mỗi hãng); 5 triệu chứng hay được báo cáo cùng với % và lift. `small_sample` = n < ngưỡng trong phản hồi. Toàn bộ dữ liệu, không lọc ngày. Số báo cáo tự nguyện, không phải tỷ lệ mắc. Triệu chứng không có báo cáo nào trả n = 0.
+         */
+        get: operations["symptom_profile_doctor_symptom_profile_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -533,6 +553,26 @@ export interface components {
             /** Error Message */
             error_message: string | null;
         };
+        /** CoReported */
+        CoReported: {
+            /** Symptom */
+            symptom: string;
+            /**
+             * N Reports
+             * @description Số báo cáo có cả triệu chứng đang xem và triệu chứng này.
+             */
+            n_reports: number;
+            /**
+             * Pct
+             * @description 100 * n_reports / n.
+             */
+            pct: number | null;
+            /**
+             * Lift
+             * @description (n_reports / N) / ((n / N) * (n_b / N)); N = báo cáo theo bối cảnh. Lớn hơn 1: đi cùng nhau nhiều hơn kỳ vọng.
+             */
+            lift: number | null;
+        };
         /** Column */
         Column: {
             /** Position */
@@ -599,6 +639,24 @@ export interface components {
             /** N Reports */
             n_reports: number;
         };
+        /** CountShare */
+        CountShare: {
+            /**
+             * N Reports
+             * @description Số báo cáo trong nhóm đang xét có đặc điểm này.
+             */
+            n_reports: number;
+            /**
+             * Pct
+             * @description 100 * n_reports / denominator; null khi denominator = 0.
+             */
+            pct: number | null;
+            /**
+             * Denominator
+             * @description Mẫu số: số báo cáo có triệu chứng (theo bối cảnh đã chọn).
+             */
+            denominator: number;
+        };
         /** CurrentUser */
         CurrentUser: {
             /** Username */
@@ -653,7 +711,7 @@ export interface components {
         };
         /** Envelope[Onset] */
         Envelope_Onset_: {
-            data: components["schemas"]["Onset"];
+            data: components["schemas"]["api__schemas__explore__Onset"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[PeriodInfo] */
@@ -664,6 +722,11 @@ export interface components {
         /** Envelope[Summary] */
         Envelope_Summary_: {
             data: components["schemas"]["Summary"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[SymptomProfile] */
+        Envelope_SymptomProfile_: {
+            data: components["schemas"]["SymptomProfile"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[Trend] */
@@ -855,41 +918,6 @@ export interface components {
             /** Eval Window */
             eval_window: string | null;
         };
-        /** Onset */
-        Onset: {
-            /**
-             * Cohort Reports
-             * @description Số báo cáo trong tập đang lọc.
-             */
-            cohort_reports: number;
-            /**
-             * Valid Onset Reports
-             * @description Trong đó số báo cáo có ngày tiêm và khởi phát hợp lệ (khởi phát không trước tiêm).
-             */
-            valid_onset_reports: number;
-            /**
-             * Top
-             * @description 5 triệu chứng nhiều báo cáo nhất (có ngày hợp lệ).
-             */
-            top: components["schemas"]["OnsetStats"][];
-            /** @description Thống kê của `symptom` nếu có. */
-            selected: components["schemas"]["OnsetStats"] | null;
-            /**
-             * Histogram
-             * @description Số báo cáo theo từng ngày cho `symptom`; null khi không chọn.
-             */
-            histogram: components["schemas"]["OnsetBin"][] | null;
-        };
-        /** OnsetBin */
-        OnsetBin: {
-            /**
-             * Day
-             * @description Số ngày từ tiêm đến khởi phát.
-             */
-            day: number;
-            /** N Reports */
-            n_reports: number;
-        };
         /** OnsetStats */
         OnsetStats: {
             /** Symptom */
@@ -963,6 +991,23 @@ export interface components {
              * @description recvdate lớn nhất trong dữ liệu.
              */
             data_max: string | null;
+        };
+        /** PrevalenceRow */
+        PrevalenceRow: {
+            /**
+             * Group
+             * @description Giá trị nhóm, gồm UNKNOWN.
+             */
+            group: string;
+            /**
+             * Group Reports
+             * @description Mẫu số: số báo cáo của nhóm (theo bối cảnh còn lại).
+             */
+            group_reports: number;
+            /** Symptom Reports */
+            symptom_reports: number;
+            /** Pct */
+            pct: number | null;
         };
         /** QualityCheck */
         QualityCheck: {
@@ -1053,6 +1098,39 @@ export interface components {
              */
             min_support: number;
         };
+        /** Severity */
+        Severity: {
+            /**
+             * Flags
+             * @description Năm cờ kết cục, theo thứ tự nhập viện, cấp cứu, đe dọa tính mạng, khuyết tật, tử vong.
+             */
+            flags: components["schemas"]["SeverityFlag"][];
+            /** @description Báo cáo có ít nhất một cờ: nhập viện, đe dọa tính mạng, khuyết tật hoặc tử vong. Cấp cứu không tính. */
+            serious: components["schemas"]["CountShare"];
+        };
+        /** SeverityFlag */
+        SeverityFlag: {
+            /**
+             * N Reports
+             * @description Số báo cáo trong nhóm đang xét có đặc điểm này.
+             */
+            n_reports: number;
+            /**
+             * Pct
+             * @description 100 * n_reports / denominator; null khi denominator = 0.
+             */
+            pct: number | null;
+            /**
+             * Denominator
+             * @description Mẫu số: số báo cáo có triệu chứng (theo bối cảnh đã chọn).
+             */
+            denominator: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "hospitalized" | "er_visit" | "life_threatening" | "disability" | "death";
+        };
         /** Source */
         Source: {
             /** Source Name */
@@ -1129,6 +1207,42 @@ export interface components {
              * @description 100 * n_reports / denominator, làm tròn 3 chữ số.
              */
             pct: number | null;
+        };
+        /** SymptomProfile */
+        SymptomProfile: {
+            /** Symptom */
+            symptom: string;
+            /**
+             * N
+             * @description Số báo cáo có triệu chứng này theo bối cảnh đã chọn.
+             */
+            n: number;
+            /**
+             * Context Reports
+             * @description N: số báo cáo theo bối cảnh (không xét triệu chứng).
+             */
+            context_reports: number;
+            /**
+             * Small Sample
+             * @description true khi n nhỏ hơn small_sample_threshold.
+             */
+            small_sample: boolean;
+            /** Small Sample Threshold */
+            small_sample_threshold: number;
+            severity: components["schemas"]["Severity"];
+            onset: components["schemas"]["api__schemas__doctor__Onset"];
+            /**
+             * Prevalence By
+             * @enum {string}
+             */
+            prevalence_by: "manufacturer" | "age_group" | "sex" | "report_year";
+            /**
+             * Prevalence
+             * @description Theo nhóm của prevalence_by; bộ lọc cùng chiều với prevalence_by bị bỏ qua để so sánh được các nhóm.
+             */
+            prevalence: components["schemas"]["PrevalenceRow"][];
+            /** Co Reported */
+            co_reported: components["schemas"]["CoReported"][];
         };
         /** Table */
         Table: {
@@ -1214,6 +1328,85 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** Onset */
+        api__schemas__doctor__Onset: {
+            /**
+             * N Valid
+             * @description Số báo cáo có ngày tiêm và khởi phát hợp lệ: mẫu số của mọi số ở khối này.
+             */
+            n_valid: number;
+            /** Median Days */
+            median_days: number | null;
+            /** Q1 Days */
+            q1_days: number | null;
+            /** Q3 Days */
+            q3_days: number | null;
+            /**
+             * N Within 7D
+             * @description Báo cáo có khởi phát trong 0 đến 7 ngày sau tiêm.
+             */
+            n_within_7d: number;
+            /**
+             * Pct Within 7D
+             * @description 100 * n_within_7d / n_valid.
+             */
+            pct_within_7d: number | null;
+            /**
+             * Overflow Day
+             * @description Cột cuối của histogram gộp mọi ngày từ giá trị này trở lên (21+).
+             */
+            overflow_day: number;
+            /**
+             * Histogram
+             * @description Từ ngày 0 đến overflow_day, đủ mọi cột kể cả cột 0.
+             */
+            histogram: components["schemas"]["api__schemas__doctor__OnsetBin"][];
+        };
+        /** OnsetBin */
+        api__schemas__doctor__OnsetBin: {
+            /**
+             * Day
+             * @description Số ngày từ tiêm đến khởi phát; giá trị lớn nhất là ngày gộp (xem overflow_day).
+             */
+            day: number;
+            /** N Reports */
+            n_reports: number;
+        };
+        /** Onset */
+        api__schemas__explore__Onset: {
+            /**
+             * Cohort Reports
+             * @description Số báo cáo trong tập đang lọc.
+             */
+            cohort_reports: number;
+            /**
+             * Valid Onset Reports
+             * @description Trong đó số báo cáo có ngày tiêm và khởi phát hợp lệ (khởi phát không trước tiêm).
+             */
+            valid_onset_reports: number;
+            /**
+             * Top
+             * @description 5 triệu chứng nhiều báo cáo nhất (có ngày hợp lệ).
+             */
+            top: components["schemas"]["OnsetStats"][];
+            /** @description Thống kê của `symptom` nếu có. */
+            selected: components["schemas"]["OnsetStats"] | null;
+            /**
+             * Histogram
+             * @description Số báo cáo theo từng ngày cho `symptom`; null khi không chọn.
+             */
+            histogram: components["schemas"]["api__schemas__explore__OnsetBin"][] | null;
+        };
+        /** OnsetBin */
+        api__schemas__explore__OnsetBin: {
+            /**
+             * Day
+             * @description Số ngày từ tiêm đến khởi phát.
+             */
+            day: number;
+            /** N Reports */
+            n_reports: number;
         };
     };
     responses: never;
@@ -1964,6 +2157,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_list_ActiveModel__"];
+                };
+            };
+        };
+    };
+    symptom_profile_doctor_symptom_profile_get: {
+        parameters: {
+            query: {
+                /** @description Tên triệu chứng chuẩn (khớp chính xác). */
+                symptom: string;
+                manufacturer?: string | null;
+                age_group?: string | null;
+                sex?: string | null;
+                by?: "manufacturer" | "age_group" | "sex" | "report_year";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SymptomProfile_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

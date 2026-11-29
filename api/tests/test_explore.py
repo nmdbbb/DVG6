@@ -10,8 +10,8 @@ from sqlalchemy import text
 
 from api import cache
 from api.deps import engine
-from api.explore_sql import Filters
 from api.routers import explore as ex
+from api.services.query import Filters
 from api.tests.conftest import assert_envelope
 
 

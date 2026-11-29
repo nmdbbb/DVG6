@@ -16,14 +16,17 @@ import time
 from sqlalchemy import Connection
 
 from api.deps import engine
-from api.explore_sql import Filters, latest_as_of
+from api.routers import doctor as doc
 from api.routers import explore as ex
+from api.services.query import Filters, fetch_rows, latest_as_of
 
 log = logging.getLogger("api.warmup")
 
 # Phải khớp tham số mặc định mà web/src/pages/Explore.tsx gửi.
 DEFAULT_TOP_N = 10
 DEFAULT_A12 = ("age_group", "sex")
+QUICK_PICKS = 6  # phải khớp số nút chọn nhanh ở web/src/pages/Doctor.tsx
+BY_DIMENSIONS = ("manufacturer", "age_group", "sex", "report_year")
 POLL_SECONDS = 30
 RETRY_SECONDS = 300
 
@@ -54,6 +57,24 @@ def warm_defaults(conn: Connection) -> int:
     return len(calls)
 
 
+def warm_doctor(conn: Connection) -> int:
+    """Tính sẵn hồ sơ của các triệu chứng nhiều báo cáo nhất (cũng là nút chọn nhanh của trang bác sĩ), chưa chọn bối cảnh."""
+    top = fetch_rows(
+        conn,
+        "select value from analytics.mart_dimension_value where dimension = 'symptom' "
+        "order by n_reports desc, value limit :n",
+        {"n": QUICK_PICKS},
+    )
+    calls = 0
+    for row in top:
+        for by in BY_DIMENSIONS:
+            doc.symptom_profile(
+                symptom=row["value"], manufacturer=None, age_group=None, sex=None, by=by, conn=conn
+            )
+            calls += 1
+    return calls
+
+
 def _loop(stop: threading.Event) -> None:
     last = None
     while not stop.is_set():
@@ -63,7 +84,7 @@ def _loop(stop: threading.Event) -> None:
                 as_of = latest_as_of(conn)
                 if as_of is not None and as_of != last:
                     t0 = time.monotonic()
-                    n = warm_defaults(conn)
+                    n = warm_defaults(conn) + warm_doctor(conn)
                     last = as_of
                     log.info(
                         "warm-up: %d request mặc định trong %.1fs (as_of=%s)",

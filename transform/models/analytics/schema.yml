@@ -55,7 +55,7 @@ models:
       - name: life_threatening
         description: Có đe dọa tính mạng.
       - name: disabled
-        description: Có tàn tật.
+        description: Có khuyết tật.
       - name: died
         description: Có tử vong.
       - name: batch_id

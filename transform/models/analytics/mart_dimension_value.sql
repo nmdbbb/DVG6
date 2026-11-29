@@ -17,7 +17,7 @@ with outcomes as (
     select 'life_threatening', 'Đe dọa tính mạng', 3, count(*) filter (where life_threatening)
     from {{ ref('mart_report') }}
     union all
-    select 'disability', 'Tàn tật', 4, count(*) filter (where disabled) from {{ ref('mart_report') }}
+    select 'disability', 'Khuyết tật', 4, count(*) filter (where disabled) from {{ ref('mart_report') }}
     union all
     select 'death', 'Tử vong', 5, count(*) filter (where died) from {{ ref('mart_report') }}
 

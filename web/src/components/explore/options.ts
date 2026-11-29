@@ -9,6 +9,6 @@ export type DimName = 'manufacturer' | 'product' | 'age_group' | 'sex' | 'sympto
 export function dimensionOptions(dim: DimName, limit = 50) {
   return async (q: string): Promise<ComboOption[]> => {
     const res = await apiGet('/dimensions/{dim}', { path: { dim }, query: { q: q || undefined, limit } });
-    return res.data.map((r) => ({ value: r.value, label: `${valueLabel(dim, r.value)} (${fmtInt(r.n_reports)})` }));
+    return res.data.map((r) => ({ value: r.value, label: `${dim === 'outcome' ? r.label : valueLabel(dim, r.value)} (${fmtInt(r.n_reports)})` }));
   };
 }

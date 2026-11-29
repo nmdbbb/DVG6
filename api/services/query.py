@@ -1,4 +1,4 @@
-"""Bộ lọc dùng chung của các endpoint /explore.
+"""Bộ lọc, truy vấn và cache dùng chung của các endpoint /explore và /doctor.
 
 Mọi giá trị đi qua bind parameter; chỉ tên cột lấy từ bảng ánh xạ cố định bên dưới, không từ người dùng.
 Các cột lọc (recvdate, age_group, sex, cờ kết cục, numdays) có ở cả analytics.mart_report (bí danh r)
@@ -7,12 +7,15 @@ và analytics.mart_report_symptom (bí danh s) nên cùng một bộ mệnh đ�
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import HTTPException, Query
 from sqlalchemy import Connection, text
+
+from api.cache import cached
 
 Outcome = Literal["hospitalized", "er_visit", "life_threatening", "disability", "death"]
 OUTCOMES: tuple[str, ...] = ("hospitalized", "er_visit", "life_threatening", "disability", "death")
@@ -132,3 +135,16 @@ def latest_as_of(conn: Connection) -> datetime | None:
     return conn.execute(
         text("select max(finished_at) from meta.ingestion_batch where status = 'success'")
     ).scalar()
+
+
+def run_cached(
+    conn: Connection, endpoint: str, f: Filters, extra: dict, compute: Callable[[], Any]
+) -> tuple[Any, datetime | None]:
+    """Cache theo (endpoint, tham số, as_of). Trả về (data, as_of)."""
+    as_of = latest_as_of(conn)
+    data = cached(endpoint, {**asdict(f), **extra}, as_of, compute)
+    return data, as_of
+
+
+def fetch_rows(conn: Connection, sql: str, params: dict) -> list[dict]:
+    return [dict(r) for r in conn.execute(text(sql), params).mappings().all()]
