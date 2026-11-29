@@ -5,6 +5,7 @@ import { App } from './App';
 import { AuthProvider } from './lib/auth';
 import './styles.css';
 import './doctor.css';
+import './admin.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

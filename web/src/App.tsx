@@ -4,6 +4,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { RequireRole } from './components/RequireRole';
 import { useAuth } from './lib/auth';
 import { homeFor, ROLE_LABEL, ROLE_ROUTES } from './lib/permissions';
+import { Admin } from './pages/Admin';
 import { Analysis } from './pages/Analysis';
 import { Catalog } from './pages/Catalog';
 import { Doctor } from './pages/Doctor';
@@ -21,11 +22,9 @@ const PAGES: Record<string, ReactNode> = {
     </ErrorBoundary>
   ),
   '/admin': (
-    <Placeholder
-      title="Trung tâm vận hành"
-      milestone="phần sau"
-      todo="Tổng hợp pipeline, chất lượng dữ liệu, mô hình."
-    />
+    <ErrorBoundary title="Trung tâm vận hành dữ liệu">
+      <Admin />
+    </ErrorBoundary>
   ),
   '/chat': <Placeholder title="Trợ lý" milestone="phần sau" todo="Trợ lý hỏi đáp trên dữ liệu đã công bố." />,
   '/overview': <Overview />,

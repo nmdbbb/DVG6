@@ -23,3 +23,15 @@ export function checkKind(passed: boolean, severity: string): Kind {
   if (passed) return 'pass';
   return severity === 'error' ? 'error' : 'warning';
 }
+
+export type Tone = 'good' | 'warning' | 'critical' | 'neutral';
+const TONE_ICON: Record<Tone, string> = { good: '✓', warning: '!', critical: '✕', neutral: '•' };
+
+/** Huy hiệu có chữ tùy ý (tiếng Việt) và biểu tượng theo mức: trạng thái không bao giờ chỉ dựa vào màu. */
+export function StatusBadge({ tone, children }: { tone: Tone; children: string }) {
+  return (
+    <span className={`badge badge-${tone}`}>
+      <span aria-hidden="true">{TONE_ICON[tone]}</span> {children}
+    </span>
+  );
+}

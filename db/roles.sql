@@ -53,3 +53,9 @@ grant update (last_login_at) on auth.user_account to api_reader;
 grant select, insert, delete on analytics.analysis_association, analytics.analysis_rules,
     analytics.model_registry, analytics.model_metrics, analytics.model_shift to etl_writer;
 grant update (status) on analytics.model_registry to etl_writer;
+
+-- ---------------------------------------------------------------- api_reader: quyết định mô hình
+-- Chỉ INSERT (ghi quyết định) và SELECT (đọc lịch sử); không UPDATE/DELETE: quyết định không sửa được qua API.
+grant usage on schema ops to api_reader;
+grant select, insert on ops.model_decision to api_reader;
+grant usage, select on sequence ops.model_decision_decision_id_seq to api_reader;

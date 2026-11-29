@@ -10,6 +10,7 @@ from sqlalchemy import Connection, text
 from api.deps import get_conn, require_role
 from api.schemas.common import Envelope, envelope
 from api.schemas.meta import Batch, LayerTable, QualityCheck, QualityRun, Source
+from api.services.ops import batch_rows, layer_rows, quality_run_rows
 
 router = APIRouter(prefix="/meta", tags=["meta"], dependencies=[Depends(require_role("admin"))])
 
@@ -47,28 +48,9 @@ def batches(
     limit: int = Query(100, ge=1, le=1000),
     conn: Connection = Depends(get_conn),
 ):
-    rows = (
-        conn.execute(
-            text(
-                """
-            select batch_id, source_name, source_mode, started_at, finished_at, status, rows_fetched,
-                   row_count, bytes, error_message,
-                   extract(epoch from finished_at - started_at)::float as duration_seconds
-            from meta.ingestion_batch
-            where (cast(:source as text) is null or source_name = :source)
-              and (cast(:status as text) is null or status = :status)
-              and (cast(:mode as text) is null or source_mode = :mode)
-            order by started_at desc
-            limit :limit
-            """
-            ),
-            {"source": source, "status": status, "mode": mode, "limit": limit},
-        )
-        .mappings()
-        .all()
-    )
+    rows = batch_rows(conn, source=source, status=status, mode=mode, limit=limit)
     as_of = rows[0]["started_at"] if rows else None
-    return envelope([dict(r) for r in rows], "meta.ingestion_batch", as_of)
+    return envelope(rows, "meta.ingestion_batch", as_of)
 
 
 @router.get("/quality", response_model=Envelope[list[QualityCheck]])
@@ -105,25 +87,7 @@ def quality(
 
 @router.get("/quality/runs", response_model=Envelope[list[QualityRun]])
 def quality_runs(limit: int = Query(30, ge=1, le=500), conn: Connection = Depends(get_conn)):
-    rows = (
-        conn.execute(
-            text(
-                """
-            select run_id, min(ran_at) as ran_at, count(*) as n_checks,
-                   count(*) filter (where passed) as n_passed,
-                   count(*) filter (where not passed and severity = 'error')   as n_error_failed,
-                   count(*) filter (where not passed and severity = 'warning') as n_warning_failed
-            from meta.quality_run
-            group by run_id
-            order by ran_at desc
-            limit :limit
-            """
-            ),
-            {"limit": limit},
-        )
-        .mappings()
-        .all()
-    )
+    rows = quality_run_rows(conn, limit)
     as_of = rows[0]["ran_at"] if rows else None
     return envelope([dict(r) for r in rows], "meta.quality_run", as_of)
 
@@ -131,20 +95,6 @@ def quality_runs(limit: int = Query(30, ge=1, le=500), conn: Connection = Depend
 @router.get("/layers", response_model=Envelope[list[LayerTable]])
 def layers(conn: Connection = Depends(get_conn)):
     """Số dòng từng bảng ở mỗi tầng, theo lần profile mới nhất (quality.runner ghi)."""
-    rows = (
-        conn.execute(
-            text(
-                """
-            select schema_name, table_name, row_count, profiled_at
-            from meta.table_profile
-            where run_id = (select run_id from meta.table_profile order by profiled_at desc limit 1)
-            order by array_position(array['raw','staging','core','analytics','meta'], schema_name),
-                     table_name
-            """
-            )
-        )
-        .mappings()
-        .all()
-    )
+    rows = layer_rows(conn)
     as_of = rows[0]["profiled_at"] if rows else None
     return envelope([dict(r) for r in rows], "meta.table_profile", as_of)

@@ -276,3 +276,27 @@ models:
         description: Số báo cáo khác nhau có giá trị này.
       - name: sort_order
         description: Thứ tự hiển thị cố định (0 = sắp theo số báo cáo).
+
+  - name: mart_report_duplicate
+    description: >
+      Một dòng cho mỗi báo cáo hợp lệ bị loại vì trùng lặp (core.report_duplicate_map, rule_version = 1) kèm báo cáo
+      được giữ lại. Số báo cáo hợp lệ trước khử trùng lặp = mart_report + mart_report_duplicate. Dùng cho trang vận hành
+      để giải thích chênh lệch số báo cáo giữa hai kỳ; không phải dữ liệu xấu.
+    columns:
+      - name: report_key
+        description: Khóa báo cáo (VAERS_ID) bị loại do trùng lặp; khóa grain.
+        data_tests: [unique, not_null]
+      - name: kept_report_key
+        description: Khóa báo cáo được giữ lại (VAERS_ID nhỏ nhất trong nhóm trùng).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mart_report')
+                field: report_key
+      - name: recvdate
+        description: Ngày VAERS nhận báo cáo bị loại (khác thời điểm ta nạp dữ liệu).
+      - name: batch_id
+        description: Lô nạp (meta.ingestion_batch.batch_id) cung cấp bản ghi gốc của báo cáo bị loại.
+      - name: rule_version
+        description: Phiên bản quy tắc khử trùng lặp.

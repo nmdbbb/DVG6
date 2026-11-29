@@ -435,6 +435,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tóm tắt vận hành: lô gần nhất, cổng chất lượng, dòng chảy báo cáo, mô hình
+         * @description Dòng chảy báo cáo: raw_rows (profile của raw.vaers_data) = core_reports + deduplicated + out_of_scope. `out_of_scope` là báo cáo ngoài phạm vi nghiên cứu (năm, loại vắc xin, không có triệu chứng), không phải dữ liệu xấu; `deduplicated` là báo cáo trong phạm vi bị loại vì trùng lặp (rule_version 1).
+         */
+        get: operations["summary_admin_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lô nạp gần nhất (mới nhất trước) */
+        get: operations["batches_admin_batches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/batches/{batch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết một lô nạp */
+        get: operations["batch_detail_admin_batches__batch_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vì sao số báo cáo thay đổi giữa hai kỳ (theo ngày VAERS nhận)?
+         * @description Chênh lệch số báo cáo khác nhau giữa kỳ hiện tại và kỳ so sánh, tách thành các phần cộng lại đúng bằng delta; phần không đối soát được là 'chưa giải thích' và `complete` = false.
+         *
+         *     `view=drivers` (mặc định): theo nhóm loại trừ nhau `by` = age_group hoặc sex (UNKNOWN được giữ); mỗi phần = số báo cáo kỳ này trừ kỳ trước của nhóm, xếp theo giá trị tuyệt đối giảm dần. KHÔNG dùng manufacturer làm chiều giải thích vì một báo cáo có thể ghi nhiều hãng, nên các phần sẽ không cộng lại bằng delta.
+         *
+         *     `view=source`: theo lô nạp (`batch_id` của báo cáo) cộng một phần 'loại do trùng lặp' (mart_report_duplicate) cộng 'chưa giải thích'; mỗi phần lô là chênh lệch số báo cáo hợp lệ nhận được trước khử trùng lặp.
+         *
+         *     `symptom` giới hạn ở báo cáo có triệu chứng đó. Giải thích này nói về số báo cáo, không nêu nguyên nhân y khoa, và không phải thay đổi của kho giữa hai lần nạp.
+         */
+        get: operations["changes_admin_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/changes/contributors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Báo cáo đóng góp vào một phần của giải thích (phân trang)
+         * @description Cùng tham số với /admin/changes, thêm `part` (giá trị nhóm ở view drivers; batch_id, 'none', 'dedup' hoặc 'unexplained' ở view source) cùng `limit`/`offset`. Phần 'unexplained' không có danh sách. Sắp theo ngày nhận giảm dần.
+         */
+        get: operations["contributors_admin_changes_contributors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/model/shift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lệch phân phối đặc trưng (PSI) của một mô hình
+         * @description Đọc analytics.model_shift cho `model_version` (mặc định: mô hình active; chưa có thì trả danh sách rỗng). `alert` lấy từ dữ liệu do nhóm mô hình hiệu chỉnh, API không đặt ngưỡng riêng. Sắp theo PSI giảm dần.
+         */
+        get: operations["model_shift_admin_model_shift_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/model/registry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Các phiên bản mô hình kèm metric và quyết định đã ghi */
+        get: operations["model_registry_admin_model_registry_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/model/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lịch sử quyết định duyệt/từ chối mô hình (mới nhất trước) */
+        get: operations["model_decisions_admin_model_decisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/model/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ghi quyết định duyệt hoặc từ chối một mô hình candidate
+         * @description CHỈ GHI LẠI quyết định (người quyết định lấy từ token, thời điểm do máy chủ đặt); không promote mô hình và không đổi analytics.model_registry. Chỉ candidate mới được quyết định (409 nếu mô hình không phải candidate hoặc đã có quyết định). Cơ sở dữ liệu chỉ đọc trả 503 kèm thông báo tiếng Việt.
+         */
+        post: operations["decide_admin_model_decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -476,6 +650,111 @@ export interface components {
             train_window: string;
             /** Metrics */
             metrics: components["schemas"]["ModelMetric"][];
+        };
+        /** AdminBatch */
+        AdminBatch: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Source Name */
+            source_name: string;
+            /** Source Mode */
+            source_mode: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Status */
+            status: string;
+            /** Rows Fetched */
+            rows_fetched: number | null;
+            /** Row Count */
+            row_count: number | null;
+            /** Bytes */
+            bytes: number | null;
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** Error Message */
+            error_message: string | null;
+            /**
+             * New Rows
+             * @description Dòng mới được ghi vào raw (row_count).
+             */
+            new_rows: number | null;
+            /**
+             * Duplicates Skipped
+             * @description Dòng đã có trong raw (cùng _row_hash) nên bỏ qua: rows_fetched trừ row_count.
+             */
+            duplicates_skipped: number | null;
+        };
+        /** AdminBatchDetail */
+        AdminBatchDetail: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Source Name */
+            source_name: string;
+            /** Source Mode */
+            source_mode: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Status */
+            status: string;
+            /** Rows Fetched */
+            rows_fetched: number | null;
+            /** Row Count */
+            row_count: number | null;
+            /** Bytes */
+            bytes: number | null;
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** Error Message */
+            error_message: string | null;
+            /**
+             * New Rows
+             * @description Dòng mới được ghi vào raw (row_count).
+             */
+            new_rows: number | null;
+            /**
+             * Duplicates Skipped
+             * @description Dòng đã có trong raw (cùng _row_hash) nên bỏ qua: rows_fetched trừ row_count.
+             */
+            duplicates_skipped: number | null;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Reports In Mart
+             * @description Số báo cáo trong analytics.mart_report có batch_id này.
+             */
+            reports_in_mart: number;
+            /**
+             * Duplicates In Mart
+             * @description Số báo cáo bị loại vì trùng lặp có batch_id này.
+             */
+            duplicates_in_mart: number;
+            /** Quality Checks */
+            quality_checks: components["schemas"]["BatchQualityCheck"][];
+        };
+        /** AdminSummary */
+        AdminSummary: {
+            latest_batch: components["schemas"]["LatestBatch"] | null;
+            quality: components["schemas"]["QualityGate"] | null;
+            reports: components["schemas"]["ReportFlow"];
+            model: components["schemas"]["ModelSummary"];
         };
         /** Association */
         Association: {
@@ -553,6 +832,87 @@ export interface components {
             /** Error Message */
             error_message: string | null;
         };
+        /** BatchQualityCheck */
+        BatchQualityCheck: {
+            /** Check Name */
+            check_name: string;
+            /** Severity */
+            severity: string;
+            /** Passed */
+            passed: boolean;
+            /** Message */
+            message: string | null;
+        };
+        /** ChangeExplanation */
+        ChangeExplanation: {
+            /**
+             * Metric
+             * @constant
+             */
+            metric: "report_count";
+            /**
+             * View
+             * @enum {string}
+             */
+            view: "drivers" | "source";
+            /**
+             * By
+             * @description Chiều của view drivers; null ở view source.
+             */
+            by: ("age_group" | "sex") | null;
+            /** Symptom */
+            symptom: string | null;
+            current: components["schemas"]["Period"];
+            previous: components["schemas"]["Period"];
+            /** Delta */
+            delta: number;
+            /**
+             * Delta Pct
+             * @description 100 * delta / previous.n; null khi kỳ trước bằng 0.
+             */
+            delta_pct: number | null;
+            /**
+             * Complete
+             * @description true khi các phần đối soát được toàn bộ delta (phần 'chưa giải thích' bằng 0).
+             */
+            complete: boolean;
+            /** Incomplete Reasons */
+            incomplete_reasons: string[];
+            /** Scope Note */
+            scope_note: string;
+            /** Parts */
+            parts: components["schemas"]["ChangePart"][];
+        };
+        /** ChangePart */
+        ChangePart: {
+            /**
+             * Key
+             * @description Giá trị nhóm (age_group/sex), batch_id, 'dedup', 'unexplained' hoặc 'none' (không rõ lô).
+             */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "group" | "batch" | "dedup" | "unexplained";
+            /** Label */
+            label: string;
+            /**
+             * Delta
+             * @description Phần đóng góp vào delta; tổng các phần bằng delta.
+             */
+            delta: number;
+            /** Current */
+            current: number | null;
+            /** Previous */
+            previous: number | null;
+            /** Source Name */
+            source_name?: string | null;
+            /** Source Mode */
+            source_mode?: string | null;
+            /** Batch Status */
+            batch_status?: string | null;
+        };
         /** CoReported */
         CoReported: {
             /** Symptom */
@@ -589,6 +949,50 @@ export interface components {
             null_count: number | null;
             /** Null Rate */
             null_rate: string | null;
+        };
+        /** Contributor */
+        Contributor: {
+            /** Report Key */
+            report_key: number;
+            /** Batch Id */
+            batch_id: string | null;
+            /**
+             * Recvdate
+             * Format: date
+             * @description Ngày VAERS nhận báo cáo (khác thời điểm ta nạp dữ liệu).
+             */
+            recvdate: string;
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "current" | "previous";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "report" | "duplicate_removed";
+            /**
+             * Kept Report Key
+             * @description Với báo cáo bị loại do trùng: báo cáo được giữ lại.
+             */
+            kept_report_key: number | null;
+            /**
+             * Group
+             * @description Giá trị nhóm của báo cáo ở view drivers.
+             */
+            group: string | null;
+        };
+        /** ContributorPage */
+        ContributorPage: {
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Items */
+            items: components["schemas"]["Contributor"][];
         };
         /** Cooccurrence */
         Cooccurrence: {
@@ -676,6 +1080,39 @@ export interface components {
             /** End */
             end: string | null;
         };
+        /** Decision */
+        Decision: {
+            /** Decision Id */
+            decision_id: number;
+            /** Model Version */
+            model_version: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "approve" | "reject";
+            /** Note */
+            note: string | null;
+            /** Decided By */
+            decided_by: string;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+        };
+        /** DecisionIn */
+        DecisionIn: {
+            /** Model Version */
+            model_version: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "approve" | "reject";
+            /** Note */
+            note?: string | null;
+        };
         /** DimensionValue */
         DimensionValue: {
             /**
@@ -694,6 +1131,26 @@ export interface components {
              */
             n_reports: number;
         };
+        /** Envelope[AdminBatchDetail] */
+        Envelope_AdminBatchDetail_: {
+            data: components["schemas"]["AdminBatchDetail"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[AdminSummary] */
+        Envelope_AdminSummary_: {
+            data: components["schemas"]["AdminSummary"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[ChangeExplanation] */
+        Envelope_ChangeExplanation_: {
+            data: components["schemas"]["ChangeExplanation"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[ContributorPage] */
+        Envelope_ContributorPage_: {
+            data: components["schemas"]["ContributorPage"];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[Cooccurrence] */
         Envelope_Cooccurrence_: {
             data: components["schemas"]["Cooccurrence"];
@@ -702,6 +1159,11 @@ export interface components {
         /** Envelope[CurrentUser] */
         Envelope_CurrentUser_: {
             data: components["schemas"]["CurrentUser"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[Decision] */
+        Envelope_Decision_: {
+            data: components["schemas"]["Decision"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[LoginResult] */
@@ -740,6 +1202,12 @@ export interface components {
             data: components["schemas"]["ActiveModel"][];
             meta: components["schemas"]["Meta"];
         };
+        /** Envelope[list[AdminBatch]] */
+        Envelope_list_AdminBatch__: {
+            /** Data */
+            data: components["schemas"]["AdminBatch"][];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[list[Association]] */
         Envelope_list_Association__: {
             /** Data */
@@ -756,6 +1224,12 @@ export interface components {
         Envelope_list_Column__: {
             /** Data */
             data: components["schemas"]["Column"][];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[list[Decision]] */
+        Envelope_list_Decision__: {
+            /** Data */
+            data: components["schemas"]["Decision"][];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[list[DimensionValue]] */
@@ -794,10 +1268,22 @@ export interface components {
             data: components["schemas"]["QualityRun"][];
             meta: components["schemas"]["Meta"];
         };
+        /** Envelope[list[RegistryModel]] */
+        Envelope_list_RegistryModel__: {
+            /** Data */
+            data: components["schemas"]["RegistryModel"][];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[list[Rule]] */
         Envelope_list_Rule__: {
             /** Data */
             data: components["schemas"]["Rule"][];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[list[ShiftRow]] */
+        Envelope_list_ShiftRow__: {
+            /** Data */
+            data: components["schemas"]["ShiftRow"][];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[list[Source]] */
@@ -849,6 +1335,27 @@ export interface components {
             database: string;
             /** Schema Version */
             schema_version: string | null;
+        };
+        /** LatestBatch */
+        LatestBatch: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Source Name */
+            source_name: string;
+            /** Source Mode */
+            source_mode: string;
+            /** Status */
+            status: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at: string | null;
         };
         /** LayerTable */
         LayerTable: {
@@ -918,6 +1425,20 @@ export interface components {
             /** Eval Window */
             eval_window: string | null;
         };
+        /** ModelSummary */
+        ModelSummary: {
+            /** Active Model Version */
+            active_model_version: string | null;
+            /** Target */
+            target: string | null;
+            /**
+             * Shift Alerts
+             * @description Số feature có alert=true ở cửa sổ hiện tại mới nhất của mô hình active.
+             */
+            shift_alerts: number;
+            /** Current Window */
+            current_window: string | null;
+        };
         /** OnsetStats */
         OnsetStats: {
             /** Symptom */
@@ -973,6 +1494,24 @@ export interface components {
             denominator: number;
             /** Pct */
             pct: number | null;
+        };
+        /** Period */
+        Period: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * N
+             * @description Số báo cáo (khác nhau) nhận trong kỳ theo bộ lọc.
+             */
+            n: number;
         };
         /**
          * PeriodInfo
@@ -1036,6 +1575,35 @@ export interface components {
              */
             ran_at: string;
         };
+        /** QualityGate */
+        QualityGate: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Ran At
+             * Format: date-time
+             */
+            ran_at: string;
+            /** N Checks */
+            n_checks: number;
+            /** N Passed */
+            n_passed: number;
+            /**
+             * N Error Failed
+             * @description Số check mức error không đạt; khác 0 thì cổng chặn pipeline.
+             */
+            n_error_failed: number;
+            /** N Warning Failed */
+            n_warning_failed: number;
+            /**
+             * Passed
+             * @description true khi không có check error nào không đạt.
+             */
+            passed: boolean;
+        };
         /** QualityRun */
         QualityRun: {
             /**
@@ -1056,6 +1624,75 @@ export interface components {
             n_error_failed: number;
             /** N Warning Failed */
             n_warning_failed: number;
+        };
+        /** RegistryModel */
+        RegistryModel: {
+            /** Model Version */
+            model_version: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "candidate" | "retired";
+            /** Target */
+            target: string;
+            /**
+             * Trained At
+             * Format: date-time
+             */
+            trained_at: string;
+            /** Train Window */
+            train_window: string;
+            /** Metrics */
+            metrics: components["schemas"]["ModelMetric"][];
+            /** @description Quyết định đã ghi (nếu có); chỉ ghi lại, không promote. */
+            decision: components["schemas"]["Decision"] | null;
+        };
+        /**
+         * ReportFlow
+         * @description Dòng chảy báo cáo từ raw đến core. Ba phần cộng lại bằng raw_rows.
+         */
+        ReportFlow: {
+            /**
+             * Raw Rows
+             * @description Số dòng raw.vaers_data theo lần profile gần nhất; null khi chưa có.
+             */
+            raw_rows: number | null;
+            /**
+             * Core Reports
+             * @description Báo cáo trong phạm vi, đã khử trùng lặp (analytics.mart_report).
+             */
+            core_reports: number;
+            /**
+             * Deduplicated
+             * @description Báo cáo trong phạm vi bị loại vì trùng lặp (mart_report_duplicate).
+             */
+            deduplicated: number;
+            /**
+             * Out Of Scope
+             * @description Ngoài phạm vi nghiên cứu: không phải năm nhận 2021, không phải vắc xin COVID-19, không có triệu chứng (hoặc ID không hợp lệ). Đây là lọc theo phạm vi, KHÔNG phải dữ liệu xấu.
+             */
+            out_of_scope: number | null;
+            /**
+             * Pct Out Of Scope
+             * @description 100 * out_of_scope / raw_rows.
+             */
+            pct_out_of_scope: number | null;
+            /**
+             * Pct Deduplicated
+             * @description 100 * deduplicated / raw_rows.
+             */
+            pct_deduplicated: number | null;
+            /**
+             * Pct Core
+             * @description 100 * core_reports / raw_rows.
+             */
+            pct_core: number | null;
+            /**
+             * Raw Profiled At
+             * @description Thời điểm profile số dòng raw.
+             */
+            raw_profiled_at: string | null;
         };
         /** Rule */
         Rule: {
@@ -1130,6 +1767,27 @@ export interface components {
              * @enum {string}
              */
             outcome: "hospitalized" | "er_visit" | "life_threatening" | "disability" | "death";
+        };
+        /** ShiftRow */
+        ShiftRow: {
+            /** Model Version */
+            model_version: string;
+            /** Feature */
+            feature: string;
+            /** Psi */
+            psi: number;
+            /** Unknown Rate */
+            unknown_rate: number | null;
+            /** N Baseline */
+            n_baseline: number;
+            /** N Current */
+            n_current: number;
+            /** Baseline Window */
+            baseline_window: string;
+            /** Current Window */
+            current_window: string;
+            /** Alert */
+            alert: boolean;
         };
         /** Source */
         Source: {
@@ -2184,6 +2842,278 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_SymptomProfile_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_admin_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_AdminSummary_"];
+                };
+            };
+        };
+    };
+    batches_admin_batches_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_AdminBatch__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batch_detail_admin_batches__batch_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_AdminBatchDetail_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changes_admin_changes_get: {
+        parameters: {
+            query: {
+                metric?: "report_count";
+                view?: "drivers" | "source";
+                by?: "age_group" | "sex";
+                symptom?: string | null;
+                /** @description Kỳ hiện tại từ (recvdate). */
+                from: string;
+                /** @description Kỳ hiện tại đến (recvdate). */
+                to: string;
+                /** @description Kỳ so sánh từ (recvdate). */
+                prev_from: string;
+                /** @description Kỳ so sánh đến (recvdate). */
+                prev_to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ChangeExplanation_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    contributors_admin_changes_contributors_get: {
+        parameters: {
+            query: {
+                part: string;
+                view?: "drivers" | "source";
+                by?: "age_group" | "sex";
+                symptom?: string | null;
+                limit?: number;
+                offset?: number;
+                /** @description Kỳ hiện tại từ (recvdate). */
+                from: string;
+                /** @description Kỳ hiện tại đến (recvdate). */
+                to: string;
+                /** @description Kỳ so sánh từ (recvdate). */
+                prev_from: string;
+                /** @description Kỳ so sánh đến (recvdate). */
+                prev_to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ContributorPage_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_shift_admin_model_shift_get: {
+        parameters: {
+            query?: {
+                model_version?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_ShiftRow__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_registry_admin_model_registry_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_RegistryModel__"];
+                };
+            };
+        };
+    };
+    model_decisions_admin_model_decisions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_Decision__"];
+                };
+            };
+        };
+    };
+    decide_admin_model_decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_Decision_"];
                 };
             };
             /** @description Validation Error */

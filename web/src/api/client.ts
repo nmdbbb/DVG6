@@ -102,6 +102,34 @@ export async function apiGet<P extends GetPath>(path: P, req: Request<P> = {}): 
   return res.json() as Promise<ApiResponse<P>>;
 }
 
+export type PostPath = {
+  [P in keyof paths]: paths[P] extends { post: unknown } ? P : never;
+}[keyof paths];
+
+type PostBody<P extends PostPath> = paths[P]['post'] extends {
+  requestBody: { content: { 'application/json': infer B } };
+}
+  ? B
+  : never;
+
+export type PostResponse<P extends PostPath> = paths[P]['post'] extends { responses: infer R }
+  ? R extends { 201: { content: { 'application/json': infer J } } }
+    ? J
+    : R extends { 200: { content: { 'application/json': infer J } } }
+      ? J
+      : never
+  : never;
+
+/** POST JSON. Lỗi trả ApiError mang `detail` tiếng Việt của máy chủ (vd. 503 khi cơ sở dữ liệu chỉ đọc). */
+export async function apiPost<P extends PostPath>(path: P, body: PostBody<P>): Promise<PostResponse<P>> {
+  const res = await send(`${BASE}${path as string}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return res.json() as Promise<PostResponse<P>>;
+}
+
 export type LoginBody = Schemas['LoginRequest'];
 export type LoginResult = Schemas['LoginResult'];
 export type Role = LoginResult['role'];
