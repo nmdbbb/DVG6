@@ -7,6 +7,10 @@ Endpoint dự kiến (docs gốc):
 Notebook trong analysis/ ghi kết quả vào bảng analytics, API chỉ đọc bảng đó.
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-router = APIRouter(prefix="/analysis", tags=["analysis"])
+from api.deps import require_role
+
+router = APIRouter(
+    prefix="/analysis", tags=["analysis"], dependencies=[Depends(require_role("doctor", "admin"))]
+)

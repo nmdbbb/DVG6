@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import Connection, text
 
 from api.deps import get_conn
-from api.routers import analysis, catalog, explore, meta
+from api.routers import analysis, auth, catalog, explore, meta
 
 app = FastAPI(
     title="QTDL Warehouse API",
@@ -15,6 +15,7 @@ app = FastAPI(
     description="Đọc schema analytics và meta. Mọi response bọc trong {data, meta}.",
 )
 
+app.include_router(auth.router)
 app.include_router(meta.router)
 app.include_router(catalog.router)
 app.include_router(explore.router)

@@ -41,3 +41,9 @@ alter default privileges for role etl_writer in schema analytics grant select on
 grant usage on schema core, analytics to analyst;
 grant select on all tables in schema core, analytics to analyst;
 alter default privileges for role etl_writer in schema core, analytics grant select on tables to analyst;
+
+-- ---------------------------------------------------------------- api_reader: đăng nhập
+-- Chỉ đọc tài khoản và ghi đúng một cột last_login_at (không tạo/xóa/đổi mật khẩu qua API).
+grant usage on schema auth to api_reader;
+grant select on auth.user_account to api_reader;
+grant update (last_login_at) on auth.user_account to api_reader;

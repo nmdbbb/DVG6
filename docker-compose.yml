@@ -11,6 +11,10 @@ x-db-env: &db-env
   ANALYST_PASSWORD: ${ANALYST_PASSWORD:-change_me}
   # Có giá trị => API đọc kho dùng chung thay vì Postgres local (lúc deploy dashboard).
   API_DATABASE_URL: ${API_DATABASE_URL:-}
+  # Đăng nhập dashboard: JWT_SECRET ký token; SEED_* chỉ dùng cho `python -m api.seed_users`.
+  JWT_SECRET: ${JWT_SECRET:-}
+  SEED_DOCTOR_PASSWORD: ${SEED_DOCTOR_PASSWORD:-}
+  SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
 
 services:
   db:

@@ -7,11 +7,11 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import Connection, text
 
-from api.deps import get_conn
+from api.deps import get_conn, require_role
 from api.schemas.common import Envelope, envelope
 from api.schemas.meta import Batch, LayerTable, QualityCheck, QualityRun, Source
 
-router = APIRouter(prefix="/meta", tags=["meta"])
+router = APIRouter(prefix="/meta", tags=["meta"], dependencies=[Depends(require_role("admin"))])
 
 
 @router.get("/sources", response_model=Envelope[list[Source]])

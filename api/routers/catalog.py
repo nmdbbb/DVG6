@@ -8,11 +8,13 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import Connection, text
 
-from api.deps import CATALOG_SCHEMAS, get_conn
+from api.deps import CATALOG_SCHEMAS, get_conn, require_role
 from api.schemas.catalog import Column, Table
 from api.schemas.common import Envelope, envelope
 
-router = APIRouter(prefix="/catalog", tags=["catalog"])
+router = APIRouter(
+    prefix="/catalog", tags=["catalog"], dependencies=[Depends(require_role("admin"))]
+)
 
 LATEST_TABLE_PROFILE = """
     select * from meta.table_profile

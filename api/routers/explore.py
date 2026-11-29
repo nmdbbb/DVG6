@@ -7,6 +7,8 @@ Endpoint dự kiến (docs gốc):
 Chỉ đọc analytics.v_*; tham số qua Pydantic và bind parameter, không nối chuỗi SQL.
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-router = APIRouter(tags=["explore"])
+from api.deps import require_role
+
+router = APIRouter(tags=["explore"], dependencies=[Depends(require_role("doctor", "admin"))])
