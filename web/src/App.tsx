@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
 import { NavLink, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { RequireRole } from './components/RequireRole';
 import { useAuth } from './lib/auth';
 import { homeFor, ROLE_LABEL, ROLE_ROUTES } from './lib/permissions';
 import { Catalog } from './pages/Catalog';
+import { Explore } from './pages/Explore';
 import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
 import { Pipeline } from './pages/Pipeline';
@@ -25,12 +27,11 @@ const PAGES: Record<string, ReactNode> = {
   '/overview': <Overview />,
   '/pipeline': <Pipeline />,
   '/catalog': <Catalog />,
+  // Ranh giới lỗi cấp trang: lỗi ngoài các card vẫn không làm trắng cả ứng dụng (menu còn dùng được).
   '/explore': (
-    <Placeholder
-      title="Khám phá"
-      milestone="M6"
-      todo="Lọc theo dimension, xem độ đo, so sánh nhóm — đọc analytics.v_* qua /explore/facts."
-    />
+    <ErrorBoundary title="Khám phá báo cáo VAERS">
+      <Explore />
+    </ErrorBoundary>
   ),
   '/analysis': (
     <Placeholder

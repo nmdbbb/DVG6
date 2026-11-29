@@ -7,6 +7,7 @@ export function chartTokens() {
   return {
     series1: cssVar('--series-1'),
     series2: cssVar('--series-2'),
+    series3: cssVar('--series-3'),
     good: cssVar('--status-good'),
     warning: cssVar('--status-warning'),
     critical: cssVar('--status-critical'),

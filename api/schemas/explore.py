@@ -51,6 +51,31 @@ class Trend(BaseModel):
     series: list[TrendPoint]
 
 
+class PeriodInfo(BaseModel):
+    """Kỳ hiệu lực của trang: mọi biểu đồ dùng cùng khoảng recvdate này."""
+
+    current: DateRange
+    previous: DateRange
+    data_min: date | None = Field(description="recvdate nhỏ nhất trong dữ liệu.")
+    data_max: date | None = Field(description="recvdate lớn nhất trong dữ liệu.")
+
+
+class Summary(BaseModel):
+    period: DateRange
+    reports: int = Field(description="Số báo cáo khác nhau trong kỳ, theo bộ lọc.")
+    serious_reports: int = Field(
+        description="Số báo cáo có ít nhất một cờ nghiêm trọng: nhập viện, đe dọa tính mạng, khuyết tật, tử vong."
+    )
+    serious_pct: float | None = Field(
+        description="100 * serious_reports / reports; null khi reports = 0."
+    )
+    hospitalized: int
+    er_visit: int
+    life_threatening: int
+    disability: int
+    death: int
+
+
 # ---- A1 ----
 
 

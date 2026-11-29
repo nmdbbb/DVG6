@@ -13,11 +13,11 @@ export type CatalogTable = Schemas['Table'];
 export type CatalogColumn = Schemas['Column'];
 export type ResponseMeta = Schemas['Meta'];
 
-type GetPath = {
+export type GetPath = {
   [P in keyof paths]: paths[P] extends { get: unknown } ? P : never;
 }[keyof paths];
 
-type JsonOf<P extends GetPath> = paths[P]['get'] extends {
+export type ApiResponse<P extends GetPath> = paths[P]['get'] extends {
   responses: { 200: { content: { 'application/json': infer R } } };
 }
   ? R
@@ -97,9 +97,9 @@ async function send(url: string, init: RequestInit = {}, isLogin = false): Promi
   return res;
 }
 
-export async function apiGet<P extends GetPath>(path: P, req: Request<P> = {}): Promise<JsonOf<P>> {
+export async function apiGet<P extends GetPath>(path: P, req: Request<P> = {}): Promise<ApiResponse<P>> {
   const res = await send(buildUrl(path, req));
-  return res.json() as Promise<JsonOf<P>>;
+  return res.json() as Promise<ApiResponse<P>>;
 }
 
 export type LoginBody = Schemas['LoginRequest'];

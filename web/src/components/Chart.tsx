@@ -9,6 +9,8 @@ interface Props {
   /** Dựng option từ token màu hiện tại, để sáng/tối luôn đúng bậc màu. */
   option: (t: Tokens) => echarts.EChartsCoreOption;
   height?: number;
+  /** Rộng tối thiểu (px): hẹp hơn thì khung cuộn ngang (heatmap trên màn hình nhỏ). */
+  minWidth?: number;
   ariaLabel: string;
 }
 
@@ -24,10 +26,25 @@ function useColorScheme(): string {
   return scheme;
 }
 
-export function Chart({ option, height = 280, ariaLabel }: Props) {
+/** Option nền áp cho mọi biểu đồ (aria, font, tooltip theo token) rồi gộp option của từng card. */
+export function withBase(t: Tokens, option: Props['option']): echarts.EChartsCoreOption {
+  return {
+    aria: { enabled: true },
+    textStyle: { fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif', color: t.textSecondary },
+    tooltip: {
+      backgroundColor: t.surface,
+      borderColor: t.axis,
+      textStyle: { color: t.text, fontSize: 12 },
+    },
+    ...option(t),
+  };
+}
+
+export function Chart({ option, height = 280, minWidth, ariaLabel }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts>();
   const scheme = useColorScheme();
+  const [failure, setFailure] = useState<Error>();
 
   useEffect(() => {
     if (!ref.current) return;
@@ -41,23 +58,20 @@ export function Chart({ option, height = 280, ariaLabel }: Props) {
   }, []);
 
   useEffect(() => {
-    const t = chartTokens();
-    chart.current?.setOption(
-      {
-        aria: { enabled: true },
-        textStyle: { fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif', color: t.textSecondary },
-        tooltip: {
-          backgroundColor: t.surface,
-          borderColor: t.axis,
-          textStyle: { color: t.text, fontSize: 12 },
-        },
-        ...option(t),
-      },
-      true,
-    );
+    try {
+      chart.current?.setOption(withBase(chartTokens(), option), true);
+      setFailure(undefined);
+    } catch (e) {
+      // Lỗi cấu hình ECharts (vd. "Heatmap must use with visualMap"): ghi log rồi ném ở lúc render để
+      // error boundary của card hiện thông báo thay vì làm trắng cả trang.
+      console.error('[Chart] setOption lỗi:', e);
+      setFailure(e instanceof Error ? e : new Error(String(e)));
+    }
   }, [option, scheme]);
+  if (failure) throw failure;
 
-  return <div ref={ref} role="img" aria-label={ariaLabel} style={{ width: '100%', height }} />;
+  const box = <div ref={ref} role="img" aria-label={ariaLabel} style={{ width: '100%', minWidth, height }} />;
+  return minWidth ? <div className="chart-scroll">{box}</div> : box;
 }
 
 /** Trục và lưới chuẩn: lưới mảnh, nhãn màu muted. */

@@ -48,6 +48,10 @@ class Filters:
         """Như `unfiltered` nhưng cho phép `symptom` (A9: symptom chỉ chọn thêm phần hiển thị, top 5 không đổi)."""
         return replace(self, symptom=None).unfiltered
 
+    def without_other(self) -> Filters:
+        """Chỉ giữ khoảng ngày (khóa cache của /explore/period không phụ thuộc bộ lọc khác)."""
+        return Filters(recv_from=self.recv_from, recv_to=self.recv_to)
+
     def without_range(self) -> Filters:
         return replace(self, recv_from=None, recv_to=None)
 

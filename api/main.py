@@ -2,14 +2,29 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
 from pydantic import BaseModel
 from sqlalchemy import Connection, text
 
+from api import warmup
 from api.deps import get_conn
 from api.routers import analysis, auth, catalog, explore, meta
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Làm nóng cache Khám phá ở luồng nền: startup không phải chờ."""
+    started = warmup.start()
+    yield
+    if started:
+        started[1].set()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="QTDL Warehouse API",
     version="0.1.0",
     description="Đọc schema analytics và meta. Mọi response bọc trong {data, meta}.",

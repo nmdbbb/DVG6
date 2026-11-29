@@ -11,10 +11,11 @@ import { useApi } from '../lib/useApi';
 type QualityStatus = 'all' | 'failed' | 'passed';
 
 export function Pipeline() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const source = params.get('source') ?? undefined;
   const mode = (params.get('mode') ?? undefined) as 'live' | 'mock' | undefined;
-  const status = (params.get('status') ?? 'all') as QualityStatus;
+  // Mặc định chỉ hiện check fail + cảnh báo (check không đạt); "Hiện tất cả" mới liệt kê cả check đạt.
+  const status = (params.get('status') ?? 'failed') as QualityStatus;
 
   const sources = useApi(() => apiGet('/meta/sources'), 'sources');
   const batches = useApi(() => apiGet('/meta/batches', { query: { source, mode, limit: 50 } }), `batches:${source}:${mode}`);
@@ -54,8 +55,8 @@ export function Pipeline() {
             param: 'status',
             label: 'Kết quả check',
             options: [
-              { value: '', label: 'Tất cả' },
-              { value: 'failed', label: 'Chỉ check fail' },
+              { value: '', label: 'Chỉ check fail + cảnh báo (mặc định)' },
+              { value: 'all', label: 'Tất cả' },
               { value: 'passed', label: 'Chỉ check đạt' },
             ],
           },
@@ -133,11 +134,40 @@ export function Pipeline() {
         />
       </ChartCard>
 
-      <ChartCard title="Check chất lượng — lần chạy mới nhất" meta={checks.data?.meta} rows={checks.data?.data} csvName="quality_checks.csv">
+      <ChartCard
+        title="Check chất lượng — lần chạy mới nhất"
+        meta={checks.data?.meta}
+        rows={checks.data?.data}
+        csvName="quality_checks.csv"
+        controls={
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() =>
+              setParams(
+                (prev) => {
+                  const next = new URLSearchParams(prev);
+                  if (status === 'all') next.delete('status');
+                  else next.set('status', 'all');
+                  return next;
+                },
+                { replace: true },
+              )
+            }
+          >
+            {status === 'all' ? 'Chỉ hiện check fail + cảnh báo' : 'Hiện tất cả'}
+            {runs.data?.data[0] ? ` (${fmtInt(runs.data.data[0].n_checks)} check)` : ''}
+          </button>
+        }
+      >
         <DataTable
           rows={checks.data?.data ?? []}
           rowKey={(c) => c.check_name}
-          empty={status === 'failed' ? 'Không có check nào fail.' : 'Chưa chạy make quality.'}
+          empty={
+            status === 'failed'
+              ? `Không có check nào fail hoặc cảnh báo${runs.data?.data[0] ? `: cả ${fmtInt(runs.data.data[0].n_checks)} check đều đạt ở lần chạy mới nhất.` : '.'}`
+              : 'Chưa chạy make quality.'
+          }
           columns={[
             { key: 'res', header: 'Kết quả', render: (c) => <QualityBadge kind={checkKind(c.passed, c.severity)} /> },
             { key: 'sev', header: 'Mức', render: (c) => c.severity },

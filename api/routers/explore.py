@@ -40,6 +40,8 @@ from api.schemas.explore import (
     GroupDim,
     Onset,
     OutcomeCell,
+    PeriodInfo,
+    Summary,
     SymptomFrequency,
     Trend,
 )
@@ -141,23 +143,13 @@ def _default_range(dmin: date, dmax: date, f: Filters) -> tuple[date, date]:
     return start, _month_end(last_full)
 
 
-def _trend(conn: Connection, f: Filters) -> dict:
+def _periods(conn: Connection, f: Filters) -> dict | None:
+    """Kỳ hiện tại và kỳ liền trước. Mặc định: 6 tháng đủ gần nhất vs 6 tháng liền trước. None khi chưa có dữ liệu."""
     dmin, dmax = conn.execute(
         text("select min(recvdate), max(recvdate) from analytics.mart_report")
     ).one()
-    empty = {
-        "current": {"start": None, "end": None},
-        "previous": {"start": None, "end": None},
-        "total": 0,
-        "previous_total": 0,
-        "delta": 0,
-        "delta_pct": None,
-        "all_reports": 0,
-        "previous_all_reports": 0,
-        "series": [],
-    }
     if dmin is None:
-        return empty
+        return None
     cur_from, cur_to = _default_range(dmin, dmax, f)
     if cur_from > cur_to:
         raise HTTPException(422, "recv_from phải nhỏ hơn hoặc bằng recv_to.")
@@ -169,6 +161,49 @@ def _trend(conn: Connection, f: Filters) -> dict:
     else:
         length = (cur_to - cur_from).days + 1
         prev_from = prev_to - timedelta(days=length - 1)
+    return {
+        "dmin": dmin,
+        "dmax": dmax,
+        "cur_from": cur_from,
+        "cur_to": cur_to,
+        "prev_from": prev_from,
+        "prev_to": prev_to,
+    }
+
+
+def _period_out(per: dict | None) -> dict:
+    if per is None:
+        return {
+            "current": {"start": None, "end": None},
+            "previous": {"start": None, "end": None},
+            "data_min": None,
+            "data_max": None,
+        }
+    return {
+        "current": {"start": per["cur_from"], "end": per["cur_to"]},
+        "previous": {"start": per["prev_from"], "end": per["prev_to"]},
+        "data_min": per["dmin"],
+        "data_max": per["dmax"],
+    }
+
+
+def _trend(conn: Connection, f: Filters) -> dict:
+    empty = {
+        "current": {"start": None, "end": None},
+        "previous": {"start": None, "end": None},
+        "total": 0,
+        "previous_total": 0,
+        "delta": 0,
+        "delta_pct": None,
+        "all_reports": 0,
+        "previous_all_reports": 0,
+        "series": [],
+    }
+    per = _periods(conn, f)
+    if per is None:
+        return empty
+    cur_from, cur_to = per["cur_from"], per["cur_to"]
+    prev_from, prev_to, dmax = per["prev_from"], per["prev_to"], per["dmax"]
 
     # recv_from/recv_to đã thành hai kỳ; các bộ lọc còn lại áp cho cả hai kỳ. symptom lọc tập báo cáo.
     clauses, p = predicates(f.without_range(), "r", symptom_filters_cohort=True)
@@ -263,6 +298,85 @@ def trend(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn
     env = envelope(data, "analytics.mart_report", as_of)
     env["meta"]["row_count"] = len(data["series"])
     return env
+
+
+@router.get(
+    "/explore/period",
+    response_model=Envelope[PeriodInfo],
+    summary="Kỳ hiệu lực của trang Khám phá (kỳ hiện tại và kỳ liền trước)",
+    description=(
+        "Khoảng `recvdate` mà MỌI biểu đồ của trang phải dùng. Mặc định là 6 tháng đủ gần nhất của dữ liệu và 6 tháng "
+        "liền trước; có `recv_from`/`recv_to` thì dùng chúng (thiếu một đầu thì lấy biên dữ liệu), kỳ lẻ thì kỳ trước "
+        "dài bằng số ngày. Trang gọi endpoint này trước rồi truyền khoảng ngày tường minh cho mọi endpoint khác để "
+        "chỉ có một kỳ trên cả trang. `recvdate` là ngày VAERS nhận báo cáo, khác thời điểm ta nạp dữ liệu (`meta.as_of`)."
+    ),
+)
+def period(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn)):
+    data, as_of = _run(
+        conn, "period", f.without_other(), {}, lambda: _period_out(_periods(conn, f))
+    )
+    return envelope(data, "analytics.mart_report", as_of)
+
+
+def _summary(conn: Connection, f: Filters) -> dict:
+    per = _periods(conn, f)
+    empty = {
+        "period": {"start": None, "end": None},
+        "reports": 0,
+        "serious_reports": 0,
+        "serious_pct": None,
+        "hospitalized": 0,
+        "er_visit": 0,
+        "life_threatening": 0,
+        "disability": 0,
+        "death": 0,
+    }
+    if per is None:
+        return empty
+    clauses, p = predicates(f.without_range(), "r", symptom_filters_cohort=True)
+    clauses.insert(0, "r.recvdate between :d_from and :d_to")
+    p |= {"d_from": per["cur_from"], "d_to": per["cur_to"]}
+    row = (
+        conn.execute(
+            text(
+                f"""
+                select count(*)::bigint as reports,
+                       count(*) filter (
+                           where r.hospital or r.life_threatening or r.disabled or r.died
+                       )::bigint as serious_reports,
+                       count(*) filter (where r.hospital)::bigint as hospitalized,
+                       count(*) filter (where r.er_visit)::bigint as er_visit,
+                       count(*) filter (where r.life_threatening)::bigint as life_threatening,
+                       count(*) filter (where r.disabled)::bigint as disability,
+                       count(*) filter (where r.died)::bigint as death
+                from analytics.mart_report r{where_sql(clauses)}
+                """
+            ),
+            p,
+        )
+        .mappings()
+        .one()
+    )
+    out = dict(row)
+    out["period"] = {"start": per["cur_from"], "end": per["cur_to"]}
+    out["serious_pct"] = 100.0 * out["serious_reports"] / out["reports"] if out["reports"] else None
+    return out
+
+
+@router.get(
+    "/explore/summary",
+    response_model=Envelope[Summary],
+    summary="Tóm tắt kỳ hiện tại: số báo cáo và % báo cáo nghiêm trọng",
+    description=(
+        "Số báo cáo khác nhau trong kỳ hiện tại (cùng kỳ với /explore/period) và số báo cáo có ít nhất một cờ nghiêm "
+        "trọng. NGHIÊM TRỌNG = nhập viện HOẶC đe dọa tính mạng HOẶC khuyết tật HOẶC tử vong; đi cấp cứu KHÔNG tính. "
+        "Mẫu số của `serious_pct` là `reports` (báo cáo trong kỳ theo bộ lọc). Ở endpoint này `symptom` LỌC TẬP BÁO CÁO "
+        "(như /explore/trend). Cờ trong báo cáo không phải kết luận nhân quả."
+    ),
+)
+def summary(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn)):
+    data, as_of = _run(conn, "summary", f, {}, lambda: _summary(conn, f))
+    return envelope(data, "analytics.mart_report", as_of)
 
 
 # ------------------------------------------------------------------------- A1

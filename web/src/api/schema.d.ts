@@ -205,6 +205,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/explore/period": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kỳ hiệu lực của trang Khám phá (kỳ hiện tại và kỳ liền trước)
+         * @description Khoảng `recvdate` mà MỌI biểu đồ của trang phải dùng. Mặc định là 6 tháng đủ gần nhất của dữ liệu và 6 tháng liền trước; có `recv_from`/`recv_to` thì dùng chúng (thiếu một đầu thì lấy biên dữ liệu), kỳ lẻ thì kỳ trước dài bằng số ngày. Trang gọi endpoint này trước rồi truyền khoảng ngày tường minh cho mọi endpoint khác để chỉ có một kỳ trên cả trang. `recvdate` là ngày VAERS nhận báo cáo, khác thời điểm ta nạp dữ liệu (`meta.as_of`).
+         */
+        get: operations["period_explore_period_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tóm tắt kỳ hiện tại: số báo cáo và % báo cáo nghiêm trọng
+         * @description Số báo cáo khác nhau trong kỳ hiện tại (cùng kỳ với /explore/period) và số báo cáo có ít nhất một cờ nghiêm trọng. NGHIÊM TRỌNG = nhập viện HOẶC đe dọa tính mạng HOẶC khuyết tật HOẶC tử vong; đi cấp cứu KHÔNG tính. Mẫu số của `serious_pct` là `reports` (báo cáo trong kỳ theo bộ lọc). Ở endpoint này `symptom` LỌC TẬP BÁO CÁO (như /explore/trend). Cờ trong báo cáo không phải kết luận nhân quả.
+         */
+        get: operations["summary_explore_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/explore/symptom-frequency": {
         parameters: {
             query?: never;
@@ -490,6 +530,16 @@ export interface components {
             data: components["schemas"]["Onset"];
             meta: components["schemas"]["Meta"];
         };
+        /** Envelope[PeriodInfo] */
+        Envelope_PeriodInfo_: {
+            data: components["schemas"]["PeriodInfo"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[Summary] */
+        Envelope_Summary_: {
+            data: components["schemas"]["Summary"];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[Trend] */
         Envelope_Trend_: {
             data: components["schemas"]["Trend"];
@@ -736,6 +786,24 @@ export interface components {
             /** Pct */
             pct: number | null;
         };
+        /**
+         * PeriodInfo
+         * @description Kỳ hiệu lực của trang: mọi biểu đồ dùng cùng khoảng recvdate này.
+         */
+        PeriodInfo: {
+            current: components["schemas"]["DateRange"];
+            previous: components["schemas"]["DateRange"];
+            /**
+             * Data Min
+             * @description recvdate nhỏ nhất trong dữ liệu.
+             */
+            data_min: string | null;
+            /**
+             * Data Max
+             * @description recvdate lớn nhất trong dữ liệu.
+             */
+            data_max: string | null;
+        };
         /** QualityCheck */
         QualityCheck: {
             /**
@@ -806,6 +874,35 @@ export interface components {
             last_batch_at: string | null;
             /** Last Status */
             last_status: string | null;
+        };
+        /** Summary */
+        Summary: {
+            period: components["schemas"]["DateRange"];
+            /**
+             * Reports
+             * @description Số báo cáo khác nhau trong kỳ, theo bộ lọc.
+             */
+            reports: number;
+            /**
+             * Serious Reports
+             * @description Số báo cáo có ít nhất một cờ nghiêm trọng: nhập viện, đe dọa tính mạng, khuyết tật, tử vong.
+             */
+            serious_reports: number;
+            /**
+             * Serious Pct
+             * @description 100 * serious_reports / reports; null khi reports = 0.
+             */
+            serious_pct: number | null;
+            /** Hospitalized */
+            hospitalized: number;
+            /** Er Visit */
+            er_visit: number;
+            /** Life Threatening */
+            life_threatening: number;
+            /** Disability */
+            disability: number;
+            /** Death */
+            death: number;
         };
         /**
          * SymptomFrequency
@@ -1251,6 +1348,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_Trend_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    period_explore_period_get: {
+        parameters: {
+            query?: {
+                /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
+                recv_from?: string | null;
+                /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */
+                recv_to?: string | null;
+                /** @description PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER, UNKNOWN. */
+                manufacturer?: string | null;
+                /** @description Tên sản phẩm vắc xin. */
+                product?: string | null;
+                /** @description Nhóm tuổi, gồm UNKNOWN. */
+                age_group?: string | null;
+                /** @description F, M hoặc 'UNKNOWN / UNSPECIFIED'. */
+                sex?: string | null;
+                /** @description Tên triệu chứng chuẩn (khớp chính xác). */
+                symptom?: string | null;
+                /** @description Chỉ báo cáo có kết cục này. */
+                outcome?: ("hospitalized" | "er_visit" | "life_threatening" | "disability" | "death") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PeriodInfo_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_explore_summary_get: {
+        parameters: {
+            query?: {
+                /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
+                recv_from?: string | null;
+                /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */
+                recv_to?: string | null;
+                /** @description PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER, UNKNOWN. */
+                manufacturer?: string | null;
+                /** @description Tên sản phẩm vắc xin. */
+                product?: string | null;
+                /** @description Nhóm tuổi, gồm UNKNOWN. */
+                age_group?: string | null;
+                /** @description F, M hoặc 'UNKNOWN / UNSPECIFIED'. */
+                sex?: string | null;
+                /** @description Tên triệu chứng chuẩn (khớp chính xác). */
+                symptom?: string | null;
+                /** @description Chỉ báo cáo có kết cục này. */
+                outcome?: ("hospitalized" | "er_visit" | "life_threatening" | "disability" | "death") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_Summary_"];
                 };
             };
             /** @description Validation Error */
