@@ -431,3 +431,19 @@ button.link { padding: 0; font: inherit; color: var(--accent); background: none;
 .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .stat-sub { font-size: 14px; font-weight: 500; color: var(--text-secondary); }
 .explore-pending { font-size: 12px; color: var(--text-muted); }
+
+/* --- Trang Kết quả phân tích --- */
+.th-sort { font: inherit; font-weight: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+.th-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+.analysis-head h1 { margin-bottom: 4px; }
+.analysis-head .sub { margin: 0 0 4px; color: var(--text-secondary); font-size: 13px; }
+.analysis-head .caveat { margin: 0 0 16px; font-size: 13px; color: var(--warning-ink); }
+.vbar { display: flex; align-items: center; gap: 8px; min-width: 150px; }
+.vbar-track { flex: 1; height: 8px; background: var(--grid); border-radius: 4px; overflow: hidden; }
+.vbar-fill { display: block; height: 100%; background: var(--series-1); border-radius: 4px; }
+.vbar-num { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.confusion { border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.confusion th, .confusion td { border: 1px solid var(--grid); padding: 6px 12px; text-align: center; }
+.confusion td { font-variant-numeric: tabular-nums; font-weight: 600; }
+.model-link { display: inline-block; margin-top: 8px; font-size: 13px; }

@@ -4,6 +4,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { RequireRole } from './components/RequireRole';
 import { useAuth } from './lib/auth';
 import { homeFor, ROLE_LABEL, ROLE_ROUTES } from './lib/permissions';
+import { Analysis } from './pages/Analysis';
 import { Catalog } from './pages/Catalog';
 import { Explore } from './pages/Explore';
 import { Login } from './pages/Login';
@@ -34,11 +35,9 @@ const PAGES: Record<string, ReactNode> = {
     </ErrorBoundary>
   ),
   '/analysis': (
-    <Placeholder
-      title="Phân tích"
-      milestone="M6"
-      todo="Tương quan, regression đã tính sẵn từ notebook, đọc qua /analysis/*."
-    />
+    <ErrorBoundary title="Kết quả phân tích">
+      <Analysis />
+    </ErrorBoundary>
   ),
 };
 

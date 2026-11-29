@@ -47,3 +47,9 @@ alter default privileges for role etl_writer in schema core, analytics grant sel
 grant usage on schema auth to api_reader;
 grant select on auth.user_account to api_reader;
 grant update (last_login_at) on auth.user_account to api_reader;
+
+-- ---------------------------------------------------------------- etl_writer: kết quả phân tích
+-- Bảng do migration 009 tạo (chủ sở hữu là admin), được nạp bằng api.load_analysis_results.
+grant select, insert, delete on analytics.analysis_association, analytics.analysis_rules,
+    analytics.model_registry, analytics.model_metrics, analytics.model_shift to etl_writer;
+grant update (status) on analytics.model_registry to etl_writer;

@@ -16,7 +16,7 @@ MODE_ENV := -e SOURCE_MODE=$(SOURCE_MODE)
 endif
 ETL_INGEST := $(COMPOSE) run --rm $(RUN_FLAGS) $(MODE_ENV) etl
 
-.PHONY: help up down build migrate ingest transform quality test lint dashboard all reset lineage demo-break psql logs mock mock-check landing-register landing-verify landing-fetch landing-upload publish
+.PHONY: help up down build migrate ingest transform quality test lint dashboard all reset lineage demo-break psql logs mock mock-check landing-register landing-verify landing-fetch landing-upload publish load-analysis
 
 help:
 	@echo make up         - khoi dong Postgres, cho healthy, build image Python
@@ -30,6 +30,7 @@ help:
 	@echo make mock-check - ingest live roi mock, so khop so dong va _row_hash
 	@echo make transform  - dbt run: staging, core, analytics
 	@echo make quality    - dbt test + quality rules, exit 1 neu co check error fail
+	@echo make load-analysis - nap ket qua A3/A5/mo hinh tu analysis/results vao analytics
 	@echo make test       - pytest
 	@echo make dashboard  - chay api :8000 + web :5173
 	@echo make all        - up, migrate, ingest, transform, quality
@@ -94,6 +95,10 @@ transform:
 
 quality:
 	$(ETL) python -m quality.runner --with-dbt
+
+# Nap ket qua phan tich (A3, A5, mo hinh) tu analysis/results/ vao analytics. Xem docs/analysis_results_contract.md.
+load-analysis:
+	$(ETL) python -m api.load_analysis_results
 
 test:
 	$(ETL) pytest -q

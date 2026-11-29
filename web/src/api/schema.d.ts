@@ -355,6 +355,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/analysis/association": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A3: kiểm định độc lập chi-square và Cramér's V
+         * @description Phiên bản phân tích mới nhất, toàn bộ tập dữ liệu. Liên hệ thống kê, không phải nhân quả.
+         */
+        get: operations["association_analysis_association_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analysis/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A5: luật kết hợp giữa triệu chứng
+         * @description Phiên bản phân tích mới nhất; sắp theo lift giảm dần. Nếu có thêm luật ngoài `limit`, tăng `limit`.
+         */
+        get: operations["rules_analysis_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analysis/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mô hình dự báo triệu chứng đang chạy và metric đánh giá
+         * @description Rỗng (data=[]) khi chưa có mô hình active; ngược lại một phần tử gồm metric trên tập holdout theo thời gian.
+         */
+        get: operations["model_analysis_model_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -376,6 +436,72 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActiveModel */
+        ActiveModel: {
+            /** Model Version */
+            model_version: string;
+            /**
+             * Status
+             * @constant
+             */
+            status: "active";
+            /** Target */
+            target: string;
+            /**
+             * Trained At
+             * Format: date-time
+             */
+            trained_at: string;
+            /** Train Window */
+            train_window: string;
+            /** Metrics */
+            metrics: components["schemas"]["ModelMetric"][];
+        };
+        /** Association */
+        Association: {
+            /** Analysis Version */
+            analysis_version: string;
+            /**
+             * As Of
+             * Format: date-time
+             * @description Thời điểm chạy phân tích (không phải ngày VAERS nhận báo cáo).
+             */
+            as_of: string;
+            /** Pair Label */
+            pair_label: string;
+            /** Var A */
+            var_a: string;
+            /** Var B */
+            var_b: string;
+            /** Chi2 */
+            chi2: number;
+            /** Df */
+            df: number;
+            /** P Value */
+            p_value: number;
+            /**
+             * P Adjusted
+             * @description p-value hiệu chỉnh Bonferroni.
+             */
+            p_adjusted: number | null;
+            /**
+             * Cramers V
+             * @description 0 đến 1; độ mạnh liên hệ, không phải nhân quả.
+             */
+            cramers_v: number | null;
+            /**
+             * N
+             * @description Số báo cáo trong bảng chéo.
+             */
+            n: number;
+            /** Min Expected Count */
+            min_expected_count: number | null;
+            /**
+             * Expected Cells Below 5
+             * @description Số ô có tần suất kỳ vọng dưới 5.
+             */
+            expected_cells_below_5: number | null;
+        };
         /** Batch */
         Batch: {
             /**
@@ -545,6 +671,18 @@ export interface components {
             data: components["schemas"]["Trend"];
             meta: components["schemas"]["Meta"];
         };
+        /** Envelope[list[ActiveModel]] */
+        Envelope_list_ActiveModel__: {
+            /** Data */
+            data: components["schemas"]["ActiveModel"][];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[list[Association]] */
+        Envelope_list_Association__: {
+            /** Data */
+            data: components["schemas"]["Association"][];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[list[Batch]] */
         Envelope_list_Batch__: {
             /** Data */
@@ -591,6 +729,12 @@ export interface components {
         Envelope_list_QualityRun__: {
             /** Data */
             data: components["schemas"]["QualityRun"][];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[list[Rule]] */
+        Envelope_list_Rule__: {
+            /** Data */
+            data: components["schemas"]["Rule"][];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[list[Source]] */
@@ -694,6 +838,22 @@ export interface components {
             row_count: number;
             /** Source */
             source: string;
+        };
+        /** ModelMetric */
+        ModelMetric: {
+            /** Metric Name */
+            metric_name: string;
+            /** Metric Value */
+            metric_value: number;
+            /**
+             * N
+             * @description Số mẫu holdout dùng tính metric.
+             */
+            n: number;
+            /** Threshold */
+            threshold: number | null;
+            /** Eval Window */
+            eval_window: string | null;
         };
         /** Onset */
         Onset: {
@@ -851,6 +1011,47 @@ export interface components {
             n_error_failed: number;
             /** N Warning Failed */
             n_warning_failed: number;
+        };
+        /** Rule */
+        Rule: {
+            /** Analysis Version */
+            analysis_version: string;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /**
+             * Antecedent
+             * @description Nếu có A.
+             */
+            antecedent: string;
+            /**
+             * Consequent
+             * @description Thì có B.
+             */
+            consequent: string;
+            /** Support */
+            support: number;
+            /** Confidence */
+            confidence: number;
+            /** Lift */
+            lift: number;
+            /**
+             * N Reports
+             * @description Số báo cáo chứa cả A và B.
+             */
+            n_reports: number;
+            /**
+             * N Total Reports
+             * @description Mẫu số của support: tổng số báo cáo khi chạy phân tích.
+             */
+            n_total_reports: number;
+            /**
+             * Min Support
+             * @description Ngưỡng support tối thiểu của lần khai thác.
+             */
+            min_support: number;
         };
         /** Source */
         Source: {
@@ -1688,6 +1889,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    association_analysis_association_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_Association__"];
+                };
+            };
+        };
+    };
+    rules_analysis_rules_get: {
+        parameters: {
+            query?: {
+                /** @description Support tối thiểu (0-1). */
+                min_support?: number | null;
+                /** @description Lift tối thiểu. */
+                min_lift?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_Rule__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_analysis_model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_ActiveModel__"];
                 };
             };
         };
