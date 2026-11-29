@@ -17,3 +17,138 @@ models:
         description: Tổng độ đo.
       - name: avg_measure
         description: Trung bình độ đo trên các sự kiện có giá trị.
+
+  - name: mart_report
+    description: >
+      Một dòng cho mỗi báo cáo VAERS đã khử trùng lặp (core.fct_report), kèm nhóm tuổi, giới tính, tháng nhận
+      và cờ kết cục. Là nền cho các bộ lọc trang Khám phá. Đây là số báo cáo, không phải tỷ lệ mắc.
+    columns:
+      - name: report_key
+        description: Khóa báo cáo (VAERS_ID); khóa grain.
+        data_tests: [unique, not_null]
+      - name: recvdate
+        description: Ngày VAERS nhận báo cáo (core.fct_report.recvdate); khác thời điểm ta nạp dữ liệu.
+      - name: recv_month
+        description: Ngày đầu tháng của recvdate.
+      - name: report_year
+        description: Năm của recvdate.
+      - name: age_group
+        description: Nhóm tuổi (5-11 đến 66+); UNKNOWN khi không rõ.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["5-11", "12-15", "16-18", "19-30", "31-50", "51-65", "66+", "UNKNOWN"]
+      - name: sex
+        description: F, M hoặc 'UNKNOWN / UNSPECIFIED'.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["F", "M", "UNKNOWN / UNSPECIFIED"]
+      - name: age_yrs
+        description: Tuổi theo năm đã làm sạch (0-120); NULL khi không hợp lệ.
+      - name: numdays
+        description: Số ngày từ tiêm đến khởi phát; NULL khi thiếu ngày hoặc khởi phát trước ngày tiêm.
+      - name: hospital
+        description: Có nhập viện.
+      - name: er_visit
+        description: Có đi cấp cứu.
+      - name: life_threatening
+        description: Có đe dọa tính mạng.
+      - name: disabled
+        description: Có tàn tật.
+      - name: died
+        description: Có tử vong.
+      - name: batch_id
+        description: Batch nạp của báo cáo (lineage dừng ở mức báo cáo).
+
+  - name: mart_report_symptom
+    description: >
+      Cầu nối báo cáo - triệu chứng (không gồm triệu chứng không map được). Đếm báo cáo bằng
+      count(distinct report_key), không đếm dòng.
+    columns:
+      - name: report_key
+        description: Khóa báo cáo.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mart_report')
+                field: report_key
+      - name: symptom_key
+        description: Khóa triệu chứng (khác -1).
+      - name: symptom
+        description: Tên triệu chứng đã chuẩn hóa.
+        data_tests: [not_null]
+
+  - name: mart_report_vaccine
+    description: >
+      Cầu nối báo cáo - vắc xin. Một báo cáo có thể thuộc nhiều nhà sản xuất/sản phẩm/mũi; luôn đếm
+      count(distinct report_key).
+    columns:
+      - name: report_key
+        description: Khóa báo cáo.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mart_report')
+                field: report_key
+      - name: manufacturer
+        description: PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER hoặc UNKNOWN.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["PFIZER-BIONTECH", "MODERNA", "JANSSEN", "OTHER", "UNKNOWN"]
+      - name: product
+        description: Tên sản phẩm vắc xin; UNKNOWN khi thiếu.
+      - name: dose_series
+        description: Mũi thứ mấy; UNKNOWN khi thiếu.
+
+  - name: mart_symptom_pairs
+    description: >
+      Các cặp trong top 30 triệu chứng (theo số báo cáo): số báo cáo cùng nêu, support, P(B|A), P(A|B), lift.
+      Là đồng xuất hiện trong báo cáo, không phải quan hệ nhân quả. Không phụ thuộc bộ lọc.
+    columns:
+      - name: symptom_a
+        description: Triệu chứng hạng cao hơn (rank_a < rank_b).
+      - name: symptom_b
+        description: Triệu chứng hạng thấp hơn.
+      - name: rank_a
+        description: Thứ hạng của symptom_a (1 = nhiều báo cáo nhất).
+      - name: rank_b
+        description: Thứ hạng của symptom_b.
+      - name: co_reports
+        description: Số báo cáo có cả hai triệu chứng.
+      - name: reports_with_a
+        description: Số báo cáo có symptom_a.
+      - name: reports_with_b
+        description: Số báo cáo có symptom_b.
+      - name: total_reports
+        description: Tổng số báo cáo (mẫu số của support và lift).
+      - name: support
+        description: co_reports / total_reports.
+      - name: p_b_given_a
+        description: co_reports / reports_with_a.
+      - name: p_a_given_b
+        description: co_reports / reports_with_b.
+      - name: lift
+        description: support / (support_a * support_b); lớn hơn 1 là cùng xuất hiện nhiều hơn kỳ vọng.
+
+  - name: mart_dimension_value
+    description: Giá trị của từng dimension cho dropdown bộ lọc, kèm số báo cáo.
+    columns:
+      - name: dimension
+        description: manufacturer, product, age_group, sex, symptom, report_year hoặc outcome.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [manufacturer, product, age_group, sex, symptom, report_year, outcome]
+      - name: value
+        description: Giá trị lọc (gửi nguyên văn vào tham số API).
+        data_tests: [not_null]
+      - name: label
+        description: Nhãn hiển thị.
+      - name: n_reports
+        description: Số báo cáo khác nhau có giá trị này.
+      - name: sort_order
+        description: Thứ tự hiển thị cố định (0 = sắp theo số báo cáo).

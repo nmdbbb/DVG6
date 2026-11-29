@@ -163,6 +163,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dimensions/{dim}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Giá trị một dimension cho dropdown
+         * @description Giá trị kèm số báo cáo, từ analytics.mart_dimension_value. UNKNOWN luôn có. `q` lọc theo chuỗi con (không phân biệt hoa thường); `limit` giới hạn số dòng (triệu chứng có hàng nghìn giá trị nên sắp theo số báo cáo giảm dần).
+         */
+        get: operations["dimension_values_dimensions__dim__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/symptom-frequency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A1: triệu chứng thường gặp theo nhà sản xuất
+         * @description Top `top_n` triệu chứng (xếp theo số báo cáo khác nhau trong tập đang lọc) x nhà sản xuất PFIZER-BIONTECH / MODERNA / JANSSEN (OTHER, UNKNOWN bị loại như run_a1). Mẫu số mỗi nhà sản xuất = số báo cáo khác nhau có vắc xin của hãng đó trong tập đang lọc; một báo cáo ghi nhiều hãng được tính ở từng hãng. Đây là số báo cáo, không phải tỷ lệ mắc.
+         *
+         *     `symptom` chọn triệu chứng được hiển thị (thay cho top N); mẫu số vẫn là cả tập đang lọc. `manufacturer` còn giới hạn các hãng được hiển thị.
+         */
+        get: operations["symptom_frequency_explore_symptom_frequency_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -244,6 +286,24 @@ export interface components {
              */
             role: "doctor" | "admin";
         };
+        /** DimensionValue */
+        DimensionValue: {
+            /**
+             * Value
+             * @description Giá trị gửi nguyên văn vào tham số lọc.
+             */
+            value: string;
+            /**
+             * Label
+             * @description Nhãn hiển thị.
+             */
+            label: string;
+            /**
+             * N Reports
+             * @description Số báo cáo khác nhau có giá trị này.
+             */
+            n_reports: number;
+        };
         /** Envelope[CurrentUser] */
         Envelope_CurrentUser_: {
             data: components["schemas"]["CurrentUser"];
@@ -264,6 +324,12 @@ export interface components {
         Envelope_list_Column__: {
             /** Data */
             data: components["schemas"]["Column"][];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[list[DimensionValue]] */
+        Envelope_list_DimensionValue__: {
+            /** Data */
+            data: components["schemas"]["DimensionValue"][];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[list[LayerTable]] */
@@ -288,6 +354,12 @@ export interface components {
         Envelope_list_Source__: {
             /** Data */
             data: components["schemas"]["Source"][];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[list[SymptomFrequency]] */
+        Envelope_list_SymptomFrequency__: {
+            /** Data */
+            data: components["schemas"]["SymptomFrequency"][];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[list[Table]] */
@@ -432,6 +504,31 @@ export interface components {
             last_batch_at: string | null;
             /** Last Status */
             last_status: string | null;
+        };
+        /**
+         * SymptomFrequency
+         * @description Một ô (triệu chứng x nhà sản xuất) của A1.
+         */
+        SymptomFrequency: {
+            /** Symptom */
+            symptom: string;
+            /** Manufacturer */
+            manufacturer: string;
+            /**
+             * N Reports
+             * @description Số báo cáo khác nhau có triệu chứng, trong nhóm nhà sản xuất.
+             */
+            n_reports: number;
+            /**
+             * Denominator
+             * @description Số báo cáo khác nhau của nhà sản xuất đó trong tập đang lọc.
+             */
+            denominator: number;
+            /**
+             * Pct
+             * @description 100 * n_reports / denominator, làm tròn 3 chữ số.
+             */
+            pct: number | null;
         };
         /** Table */
         Table: {
@@ -715,6 +812,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_list_Column__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dimension_values_dimensions__dim__get: {
+        parameters: {
+            query?: {
+                /** @description Lọc theo chuỗi con của giá trị. */
+                q?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Dimension cần liệt kê. */
+                dim: "manufacturer" | "product" | "age_group" | "sex" | "symptom" | "report_year" | "outcome";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_DimensionValue__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    symptom_frequency_explore_symptom_frequency_get: {
+        parameters: {
+            query?: {
+                top_n?: number;
+                /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
+                recv_from?: string | null;
+                /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */
+                recv_to?: string | null;
+                /** @description PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER, UNKNOWN. */
+                manufacturer?: string | null;
+                /** @description Tên sản phẩm vắc xin. */
+                product?: string | null;
+                /** @description Nhóm tuổi, gồm UNKNOWN. */
+                age_group?: string | null;
+                /** @description F, M hoặc 'UNKNOWN / UNSPECIFIED'. */
+                sex?: string | null;
+                /** @description Tên triệu chứng chuẩn (khớp chính xác). */
+                symptom?: string | null;
+                /** @description Chỉ báo cáo có kết cục này. */
+                outcome?: ("hospitalized" | "er_visit" | "life_threatening" | "disability" | "death") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_SymptomFrequency__"];
                 };
             };
             /** @description Validation Error */
