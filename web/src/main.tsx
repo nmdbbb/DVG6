@@ -6,6 +6,7 @@ import { AuthProvider } from './lib/auth';
 import './styles.css';
 import './doctor.css';
 import './admin.css';
+import './chat.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

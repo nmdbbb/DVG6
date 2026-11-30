@@ -86,6 +86,16 @@ services:
     command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir api
     environment:
       <<: *db-env
+      # Trợ lý chat (POST /chat): chỉ truyền biến từ .env, khóa không bao giờ xuống trình duyệt.
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b-instruct}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      CHAT_TIMEOUT_SECONDS: ${CHAT_TIMEOUT_SECONDS:-120}
+    # Linux không có host.docker.internal sẵn; Docker Desktop (Windows/Mac) đã có và bỏ qua dòng này.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - .:/app
     ports:

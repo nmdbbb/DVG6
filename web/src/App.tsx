@@ -7,12 +7,12 @@ import { homeFor, ROLE_LABEL, ROLE_ROUTES } from './lib/permissions';
 import { Admin } from './pages/Admin';
 import { Analysis } from './pages/Analysis';
 import { Catalog } from './pages/Catalog';
+import { Chat } from './pages/Chat';
 import { Doctor } from './pages/Doctor';
 import { Explore } from './pages/Explore';
 import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
 import { Pipeline } from './pages/Pipeline';
-import { Placeholder } from './pages/Placeholder';
 
 // Trang theo path. Ai được vào do lib/permissions.ts quyết định (RequireRole + menu cùng đọc ở đó).
 const PAGES: Record<string, ReactNode> = {
@@ -26,7 +26,11 @@ const PAGES: Record<string, ReactNode> = {
       <Admin />
     </ErrorBoundary>
   ),
-  '/chat': <Placeholder title="Trợ lý" milestone="phần sau" todo="Trợ lý hỏi đáp trên dữ liệu đã công bố." />,
+  '/chat': (
+    <ErrorBoundary title="Trợ lý hỏi đáp dữ liệu">
+      <Chat />
+    </ErrorBoundary>
+  ),
   '/overview': <Overview />,
   '/pipeline': <Pipeline />,
   '/catalog': <Catalog />,

@@ -19,6 +19,8 @@ dependencies = [
     "sqlalchemy>=2.0",
     "bcrypt>=4.2",
     "PyJWT>=2.9",
+    # trợ lý chat (LLM_PROVIDER=anthropic)
+    "anthropic>=0.40",
 ]
 
 [project.optional-dependencies]

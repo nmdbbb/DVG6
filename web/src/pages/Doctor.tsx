@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { apiGet } from '../api/client';
+import { ChatLauncher } from '../components/chat/ChatLauncher';
 import { ContextForm } from '../components/doctor/ContextForm';
 import { CoReportedCard } from '../components/doctor/CoReportedCard';
 import { ModelHintCard } from '../components/doctor/ModelHintCard';
@@ -7,6 +8,7 @@ import { OnsetCard } from '../components/doctor/OnsetCard';
 import { PrevalenceCard } from '../components/doctor/PrevalenceCard';
 import { SeverityCard } from '../components/doctor/SeverityCard';
 import { useAuth } from '../lib/auth';
+import { CHAT_DISCLAIMER } from '../lib/chatLabels';
 import { type DoctorQuery, useDoctorParams } from '../lib/doctorParams';
 import { fmtDay, valueLabel } from '../lib/exploreLabels';
 import { fmtInt } from '../lib/format';
@@ -60,7 +62,7 @@ export function Doctor() {
   return (
     <div className="doctor-page">
       <div className="doctor-banner" role="note">
-        Số liệu từ báo cáo tự nguyện gửi tới VAERS (Hoa Kỳ). Dùng để tham khảo xu hướng, không phải tỷ lệ mắc và không thay thế chẩn đoán lâm sàng.
+        {CHAT_DISCLAIMER}
       </div>
       <header className="doctor-head">
         <h1>Tra cứu triệu chứng sau tiêm</h1>
@@ -108,6 +110,7 @@ export function Doctor() {
           </div>
         </>
       )}
+      <ChatLauncher />
     </div>
   );
 }

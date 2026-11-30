@@ -11,7 +11,7 @@ from sqlalchemy import Connection, text
 
 from api import warmup
 from api.deps import get_conn
-from api.routers import admin, analysis, auth, catalog, doctor, explore, meta
+from api.routers import admin, analysis, auth, catalog, chat, doctor, explore, meta
 
 
 @asynccontextmanager
@@ -37,6 +37,7 @@ app.include_router(explore.router)
 app.include_router(analysis.router)
 app.include_router(doctor.router)
 app.include_router(admin.router)
+app.include_router(chat.router)
 
 
 class Health(BaseModel):

@@ -609,6 +609,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hỏi đáp dữ liệu bằng ngôn ngữ tự nhiên (gọi công cụ, không sinh SQL)
+         * @description Client gửi toàn bộ lịch sử `messages`; server không lưu và không ghi log nội dung. Tối đa 5 lượt gọi công cụ, 20 tin/phút/người dùng. 503 khi chưa cấu hình hoặc không kết nối được LLM; 504 khi quá thời gian.
+         */
+        post: operations["chat_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -923,6 +943,31 @@ export interface components {
             /** Batch Status */
             batch_status?: string | null;
         };
+        /** ChatMessage */
+        ChatMessage: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Content */
+            content: string;
+        };
+        /** ChatRequest */
+        ChatRequest: {
+            /**
+             * Messages
+             * @description Toàn bộ lịch sử hội thoại do client giữ; tin cuối phải là của user. Server không lưu.
+             */
+            messages: components["schemas"]["ChatMessage"][];
+        };
+        /** ChatResponse */
+        ChatResponse: {
+            /** Answer */
+            answer: string;
+            /** Tool Calls */
+            tool_calls: components["schemas"]["ToolCallRecord"][];
+        };
         /** CoReported */
         CoReported: {
             /** Symptom */
@@ -1154,6 +1199,11 @@ export interface components {
         /** Envelope[ChangeExplanation] */
         Envelope_ChangeExplanation_: {
             data: components["schemas"]["ChangeExplanation"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[ChatResponse] */
+        Envelope_ChatResponse_: {
+            data: components["schemas"]["ChatResponse"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[ContributorPage] */
@@ -1928,6 +1978,36 @@ export interface components {
             row_count: number | null;
             /** Profiled At */
             profiled_at: string | null;
+        };
+        /** ToolCallRecord */
+        ToolCallRecord: {
+            /**
+             * Name
+             * @description Tên công cụ đã gọi.
+             */
+            name: string;
+            /**
+             * Args
+             * @description Tham số đã được kiểm tra.
+             */
+            args: {
+                [key: string]: unknown;
+            };
+            /**
+             * Source
+             * @description Nguồn dữ liệu (bác sĩ chỉ thấy nhãn chung).
+             */
+            source: string | null;
+            /**
+             * As Of
+             * @description Thời điểm dữ liệu được nạp.
+             */
+            as_of: string | null;
+            /**
+             * N
+             * @description Số báo cáo (mẫu số) hoặc số dòng của kết quả.
+             */
+            n: number | null;
         };
         /** Trend */
         Trend: {
@@ -3124,6 +3204,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_Decision_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ChatResponse_"];
                 };
             };
             /** @description Validation Error */
