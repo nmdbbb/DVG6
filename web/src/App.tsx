@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { NavLink, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { RequireRole } from './components/RequireRole';
+import { ThemeToggle } from './components/ThemeToggle';
 import { useAuth } from './lib/auth';
 import { homeFor, ROLE_LABEL, ROLE_ROUTES } from './lib/permissions';
 import { Admin } from './pages/Admin';
@@ -63,6 +64,7 @@ function Shell() {
             {n.label}
           </NavLink>
         ))}
+        <ThemeToggle />
         <button type="button" className="logout" onClick={logout}>
           Đăng xuất
         </button>

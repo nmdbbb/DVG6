@@ -11,7 +11,8 @@
 .doctor-field > span { font-size: 13px; color: var(--text-secondary); }
 .doctor-field select { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--axis); background: var(--surface-1); color: var(--text-primary); }
 .doctor-field select:focus-visible, .btn-primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.btn-primary { font: inherit; font-weight: 600; padding: 7px 18px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+.btn-primary { font: inherit; font-weight: 600; padding: 7px 18px; border-radius: 6px; border: 1px solid var(--btn-primary-bg); background: var(--btn-primary-bg); color: var(--btn-ink); cursor: pointer; }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled), .login-actions button[type='submit']:hover:not(:disabled) { filter: brightness(0.9); }
 .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 .doctor-basis { flex-basis: 100%; font-size: 13px; }
 .doctor-basis p { margin: 2px 0; }

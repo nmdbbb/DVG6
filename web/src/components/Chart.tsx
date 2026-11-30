@@ -1,6 +1,7 @@
 import * as echarts from 'echarts';
 import { useEffect, useRef, useState } from 'react';
 import { fmtInt } from '../lib/format';
+import { useTheme } from '../lib/themeMode';
 import { chartTokens } from '../lib/theme';
 
 type Tokens = ReturnType<typeof chartTokens>;
@@ -12,18 +13,6 @@ interface Props {
   /** Rộng tối thiểu (px): hẹp hơn thì khung cuộn ngang (heatmap trên màn hình nhỏ). */
   minWidth?: number;
   ariaLabel: string;
-}
-
-function useColorScheme(): string {
-  const query = '(prefers-color-scheme: dark)';
-  const [scheme, setScheme] = useState(() => (matchMedia(query).matches ? 'dark' : 'light'));
-  useEffect(() => {
-    const mq = matchMedia(query);
-    const on = () => setScheme(mq.matches ? 'dark' : 'light');
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return scheme;
 }
 
 /** Option nền áp cho mọi biểu đồ (aria, font, tooltip theo token) rồi gộp option của từng card. */
@@ -43,7 +32,7 @@ export function withBase(t: Tokens, option: Props['option']): echarts.EChartsCor
 export function Chart({ option, height = 280, minWidth, ariaLabel }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts>();
-  const scheme = useColorScheme();
+  const { resolved: scheme } = useTheme();
   const [failure, setFailure] = useState<Error>();
 
   useEffect(() => {

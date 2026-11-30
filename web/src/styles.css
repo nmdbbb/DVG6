@@ -5,46 +5,51 @@
   --surface-1: #fcfcfb;
   --text-primary: #0b0b0b;
   --text-secondary: #52514e;
-  --text-muted: #898781;
+  --text-muted: #6b6a65;
   --grid: #e1e0d9;
   --axis: #c3c2b7;
   --border: rgba(11, 11, 11, 0.1);
-  --accent: #2a78d6;
+  --accent: #2166bd;
   --series-1: #2a78d6;
   --series-2: #eb6834;
   --series-3: #5b3fa0;
   --status-good: #0ca30c;
-  --status-warning: #fab219;
+  --status-warning: #b07700;
   --status-critical: #d03b3b;
   --good-ink: #006300;
   --critical-ink: #b42323;
   --warning-ink: #7a5300;
-  /* Tăng/giảm: khác nhau cả về độ sáng (xanh đậm vs cam sáng), không chỉ sắc độ. */
-  --delta-up: #1f5fb0;
-  --delta-down: #f0a15a;
+  /* Tăng/giảm: khác nhau cả về độ sáng (xanh rất đậm vs cam vừa), không chỉ sắc độ; cả hai ≥ 3:1 trên nền sáng. */
+  --delta-up: #17488a;
+  --delta-down: #d2691e;
+  /* Nút đặc: chữ trắng ≥ 4.5:1 trên nền nút ở cả hai giao diện. */
+  --btn-primary-bg: #2166bd;
+  --btn-danger-bg: #b42323;
+  --btn-ink: #ffffff;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --page: #0d0d0d;
-    --surface-1: #1a1a19;
-    --text-primary: #ffffff;
-    --text-secondary: #c3c2b7;
-    --text-muted: #898781;
-    --grid: #2c2c2a;
-    --axis: #383835;
-    --border: rgba(255, 255, 255, 0.1);
-    --accent: #3987e5;
-    --series-1: #3987e5;
-    --series-2: #d95926;
-    --series-3: #7352c9;
-    --good-ink: #0ca30c;
-    --critical-ink: #e66767;
-    --warning-ink: #fab219;
-    --delta-up: #7fb2f0;
-    --delta-down: #c4501b;
-  }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0d0d0d;
+  --surface-1: #1a1a19;
+  --text-primary: #ffffff;
+  --text-secondary: #c3c2b7;
+  --text-muted: #898781;
+  --grid: #2c2c2a;
+  --axis: #383835;
+  --border: rgba(255, 255, 255, 0.1);
+  --accent: #3987e5;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #7352c9;
+  --status-warning: #fab219;
+  --good-ink: #0ca30c;
+  --critical-ink: #e66767;
+  --warning-ink: #fab219;
+  --delta-up: #7fb2f0;
+  --delta-down: #c4501b;
+  --btn-primary-bg: #2b6fc7;
+  --btn-danger-bg: #c23d3d;
 }
 
 * {
@@ -376,7 +381,7 @@ tr.selected {
 .login-form { display: flex; flex-direction: column; gap: 8px; }
 .login-form input { padding: 8px 10px; font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; }
 .login-actions { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
-.login-actions button[type='submit'] { padding: 8px 18px; font: inherit; color: #fff; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
+.login-actions button[type='submit'] { padding: 8px 18px; font: inherit; color: var(--btn-ink); background: var(--btn-primary-bg); border: 0; border-radius: 6px; cursor: pointer; }
 .login-actions button:disabled { opacity: 0.6; cursor: progress; }
 button.link { padding: 0; font: inherit; color: var(--accent); background: none; border: 0; cursor: pointer; }
 .role-badge { margin: 0 10px 4px; padding: 4px 8px; font-size: 12px; font-weight: 600; color: var(--text-primary); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 6px; }
@@ -452,3 +457,9 @@ button.link { padding: 0; font: inherit; color: var(--accent); background: none;
 .confusion th, .confusion td { border: 1px solid var(--grid); padding: 6px 12px; text-align: center; }
 .confusion td { font-variant-numeric: tabular-nums; font-weight: 600; }
 .model-link { display: inline-block; margin-top: 8px; font-size: 13px; }
+
+/* Chọn giao diện (menu trái và góc trang đăng nhập) */
+.theme-toggle { display: flex; flex-direction: column; gap: 4px; margin: 12px 10px 0; font-size: 12px; color: var(--text-secondary); }
+.theme-toggle select { font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--axis); background: var(--surface-1); color: var(--text-primary); }
+.theme-toggle select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-toggle-corner { position: fixed; top: 12px; right: 16px; margin: 0; flex-direction: row; align-items: center; gap: 8px; z-index: 50; }

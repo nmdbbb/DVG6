@@ -1,4 +1,4 @@
-import type { chartTokens } from '../../lib/theme';
+import { type chartTokens, mixHex, readableInk } from '../../lib/theme';
 
 type Tokens = ReturnType<typeof chartTokens>;
 
@@ -118,7 +118,7 @@ export function heatmapOption(
           text: c.text,
           tip: c.tip,
           // chữ trắng trên ô đậm, chữ thường trên ô nhạt: đủ tương phản ở cả hai chế độ
-          label: { color: c.value != null && c.value / max > 0.55 ? '#ffffff' : t.text },
+          label: { color: c.value != null ? readableInk(mixHex(t.grid, t.series1, Math.min(c.value / max, 1))) : t.text },
         })),
         label: {
           show: true,

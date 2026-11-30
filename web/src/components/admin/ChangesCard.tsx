@@ -4,7 +4,7 @@ import { fmtDeltaPct, fmtFromTo, fmtSigned, shortId } from '../../lib/adminLabel
 import { downloadCsv } from '../../lib/csv';
 import { fmtDay, valueLabel } from '../../lib/exploreLabels';
 import { fmtInt } from '../../lib/format';
-import { chartTokens } from '../../lib/theme';
+import { chartTokens, readableInk } from '../../lib/theme';
 import { useApi } from '../../lib/useApi';
 import { axisStyle, Chart } from '../Chart';
 import { ChartCard } from '../ChartCard';
@@ -31,14 +31,6 @@ type Tokens = ReturnType<typeof chartTokens>;
 
 /** Màu theo dấu: tăng / giảm khác nhau về độ sáng; 0 dùng màu trung tính. */
 const signColor = (delta: number, t: Tokens) => (delta > 0 ? t.increase : delta < 0 ? t.decrease : t.muted);
-
-/** Chữ trắng hoặc đen, tùy độ sáng của màu thanh (hex #rrggbb), để nhãn đặt trong thanh luôn đọc được. */
-function inkOn(hex: string): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return '#111111';
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? '#111111' : '#ffffff';
-}
 
 /** Cận trục và bước chia tròn (1, 2, 5 × 10^k) bao trùm [lo, hi], chừa chỗ cho nhãn giá trị ngoài đầu thanh. */
 export function niceAxis(lo: number, hi: number): { min: number; max: number; step: number } {
@@ -77,7 +69,7 @@ export const buildChangesOption = (parts: Part[], total: number, labelOf: (p: Pa
       itemStyle: { color },
       label: {
         position: long ? (value < 0 ? 'insideLeft' : 'insideRight') : value < 0 ? 'left' : 'right',
-        color: long ? inkOn(color) : t.text,
+        color: long ? readableInk(color) : t.text,
         fontWeight: bold ? 700 : 400,
       },
     };

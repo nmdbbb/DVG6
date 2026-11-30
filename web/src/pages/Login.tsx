@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { ApiError, apiLogin, type Role } from '../api/client';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { useAuth } from '../lib/auth';
 import { homeFor, ROLE_LABEL } from '../lib/permissions';
 
@@ -48,6 +49,7 @@ export function Login() {
 
   return (
     <div className="login">
+      <ThemeToggle className="theme-toggle-corner" />
       <h1>Đăng nhập</h1>
       {!role ? (
         <>
