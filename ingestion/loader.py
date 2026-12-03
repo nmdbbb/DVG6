@@ -131,7 +131,11 @@ def run(
         return BatchResult(None, connector.name, mode, "dry-run", n, 0, None)
 
     batch_id = str(uuid.uuid4())
-    params = {"since": since.isoformat() if since else None, "limit": limit}
+    params = {
+        "since": since.isoformat() if since else None,
+        "limit": limit,
+        **connector.batch_params(),
+    }
     schema, table = connector.raw_table.split(".")
     cols = [*connector.columns, "_batch_id", "_source_name", "_row_hash", "_payload"]
     insert_raw = sql.SQL(

@@ -227,7 +227,7 @@ models:
 
   - name: fct_report_raw
     description: >
-      Báo cáo phản ứng sau tiêm vắc xin COVID-19 trong nước Mỹ năm 2021 (có ít nhất 1 triệu chứng),
+      Báo cáo phản ứng sau tiêm vắc xin COVID-19 trong nước Mỹ từ năm 2021 (có ít nhất 1 triệu chứng),
       đã làm sạch ngày/tuổi nhưng chưa khử trùng lặp (phục vụ câu hỏi Q5).
       Grain: một dòng cho mỗi báo cáo (vaers_id duy nhất).
     columns:
@@ -342,7 +342,7 @@ models:
 
   - name: fct_report
     description: >
-      Bảng sự kiện trung tâm chứa các báo cáo phản ứng sau tiêm COVID-19 năm 2021 đã khử trùng lặp.
+      Bảng sự kiện trung tâm chứa các báo cáo phản ứng sau tiêm COVID-19 từ năm 2021 đã khử trùng lặp.
       Grain: một dòng cho mỗi báo cáo duy nhất sau khử trùng lặp (vaers_id).
     columns:
       - name: report_key
@@ -433,6 +433,8 @@ models:
           - not_null
       - name: batch_id
         description: Lô nạp sinh ra dòng.
+      - name: source_row_hash
+        description: Hash dòng VAERSDATA nguồn của phiên bản báo cáo hiện tại.
 
   - name: fct_report_symptom
     description: >
@@ -455,6 +457,10 @@ models:
               arguments:
                 to: ref('dim_symptom')
                 field: symptom_key
+      - name: source_row_hashes
+        description: Các hash dòng VAERSSYMPTOMS nguồn tạo nên cặp báo cáo-triệu chứng.
+      - name: source_batch_ids
+        description: Các batch đầu tiên ghi những dòng VAERSSYMPTOMS nguồn này vào raw.
 
   - name: fct_report_vaccine
     description: >
@@ -479,6 +485,10 @@ models:
                 field: vaccine_key
       - name: dose_series
         description: Thứ tự liều tiêm (NULL nếu nguồn để trống hoặc UNK).
+      - name: source_row_hashes
+        description: Các hash dòng VAERSVAX nguồn tạo nên cặp báo cáo-vắc xin-liều.
+      - name: source_batch_ids
+        description: Các batch đầu tiên ghi những dòng VAERSVAX nguồn này vào raw.
 
   - name: fct_report_allergen
     description: >

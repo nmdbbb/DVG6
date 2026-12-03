@@ -4,7 +4,7 @@
 
 ## 1. Bảng core và grain
 
-Phạm vi dữ liệu vào `core` (decision #28): báo cáo có `RECVDATE` trong 2021, có ít nhất một dòng vắc xin `VAX_TYPE = 'COVID19'`, trong nước Mỹ. Phần lọc này làm ở staging; `raw` giữ nguyên mọi dòng.
+Phạm vi dữ liệu vào `core` (decision #28): báo cáo có ít nhất một dòng vắc xin `VAX_TYPE = 'COVID19'`, trong nước Mỹ. Phần lọc này làm ở staging; `raw` giữ nguyên mọi dòng.
 
 **Dimension** (mỗi bảng có dòng unknown `*_key = -1`)
 

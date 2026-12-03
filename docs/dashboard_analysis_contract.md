@@ -12,12 +12,12 @@ Hai thư mục notebook hiện có các vai trò sau:
 
 | Lớp | Notebook hiện tại | Vai trò với dashboard/model |
 |---|---|---|
-| `analysis/notebooks/frontend/` | A0 tổng quan, A1 tần suất, A9 thời gian khởi phát, A10 outcome, A11 đồng xuất hiện, A12 so sánh nhóm | Tài liệu tham chiếu cho câu hỏi biểu đồ, trục, mẫu số, bộ lọc, nhãn và cách diễn giải. Biểu đồ sản phẩm được triển khai ở web frontend và lấy dữ liệu qua API/analytics contract. |
-| `analysis/notebooks/backend/` | A2 hồ sơ tuổi/giới, A3 kiểm định độc lập, A4 phân cụm, A5 luật kết hợp, A6 SOM, A7 liên kết, A8 phân bố tuổi | Phân tích khám phá đặc trưng và mối liên hệ. Kết quả đã được rà soát có thể trở thành tín hiệu ứng viên cho mô hình hỗ trợ, sau khi xác định và kiểm định mô hình. |
+| `analysis/notebooks/frontend/` | Noise detection (Hamming k-NN và rare-pattern), A0 tổng quan, A1 tần suất, A9 thời gian khởi phát, A10 outcome, A11 đồng xuất hiện, A12 so sánh nhóm | Notebook noise detection tạo danh sách report cần xem xét, không tự gán nhãn hoặc loại dữ liệu. EDA hiển thị trực tiếp symptom labels và các thay đổi theo thời gian. |
+| `analysis/notebooks/backend/` | A2 hồ sơ tuổi/giới, A3 kiểm định độc lập, A4 phân cụm, A5 luật kết hợp, A6 SOM, A7 liên kết, A8 phân bố tuổi | Phân tích dựa trực tiếp trên symptom profile. Các noise score có thể dùng làm tín hiệu review bổ sung sau khi được kiểm tra. |
 
 Notebook là artifact phân tích có thể tái tạo, không phải thành phần chạy bên trong dashboard. Hiện các workflow đọc bảng core rồi lưu CSV/PNG trên máy; production không được chạy notebook hoặc đọc các file này. Dữ liệu cho dashboard phải được cung cấp qua model `analytics` có mô tả và API chỉ đọc.
 
-Notebook backend chưa tự tạo thành một mô hình dự báo. A3 kiểm định phụ thuộc tổng thể giữa biến phân loại và hồ sơ triệu chứng; A5 đo luật đồng xuất hiện trong báo cáo; A4/A6 mô tả cấu trúc của ma trận đặc trưng; A7 mô tả liên kết theo báo cáo. Những kết quả đó giúp đề xuất giả thuyết hoặc feature. Mỗi mô hình cần nêu rõ target, horizon, quần thể áp dụng, cách validation, metrics hiệu năng/calibration, độ bất định và giới hạn. Association hay clustering riêng lẻ không phải dự báo và không được trình bày như chẩn đoán.
+Noise detection là bước ưu tiên report để con người rà soát, không phải mô hình dự đoán triệu chứng. Hamming k-NN đánh dấu report khác biệt so với các láng giềng theo vector triệu chứng nhị phân; rare-pattern scoring xếp hạng report có cặp triệu chứng ít gặp. Hai điểm không đồng nghĩa với lỗi, mức độ nghiêm trọng hay quan hệ nhân quả. Không tự động loại report. Lưu cấu hình, sample, threshold và thời điểm chạy để so sánh tái lập; khi có warning cần nối report về batch/lineage và chỉ ra các symptom field liên quan. EDA A3 kiểm định phụ thuộc tổng thể giữa biến phân loại và hồ sơ triệu chứng; A5 đo luật đồng xuất hiện; A4/A6 mô tả cấu trúc ma trận đặc trưng; A7 mô tả liên kết theo báo cáo. Mô hình dự đoán triệu chứng cần định nghĩa multi-label targets, horizon, population, temporal validation, metrics theo từng symptom, calibration và giới hạn riêng; không dùng noise flag làm nhãn đúng nếu chưa có xác minh.
 
 ## Ngữ nghĩa thời gian
 
@@ -52,6 +52,21 @@ Chi tiết cần có:
 
 Phân rã đóng góp phải cộng lại bằng delta hiển thị. Nếu một báo cáo được sửa, giao diện chỉ rõ trường nào đổi (ví dụ tập triệu chứng hoặc sản phẩm) và metric bị tác động thế nào. Nếu không đối soát được toàn bộ contributors, phải ghi giải thích chưa đầy đủ thay vì ngụ ý danh sách đã giải thích hết thay đổi.
 
+#### Cảnh báo distribution shift
+
+Dashboard nên phát warning khi phân phối dữ liệu hiện tại khác baseline/reference distribution vượt threshold đã cấu hình, thay vì phát cảnh báo chỉ vì count hoặc delta tuyệt đối tăng/giảm. Warning cho biết cơ cấu dữ liệu báo cáo có thể đã dịch chuyển để người dùng xem xét; đây không phải kết luận rằng nguy cơ y khoa hay quan hệ nhân quả đã thay đổi. Delta count/tỷ lệ vẫn hiển thị làm ngữ cảnh và giúp giải thích quy mô thay đổi, nhưng không phải tiêu chí chính để kích hoạt warning.
+
+- Chỉ đánh giá shift sau khi ingestion, transform và quality gate của snapshot hoàn tất thành công. Batch lỗi, snapshot chưa đầy đủ hoặc kỳ thời gian chưa khép lại phải hiện trạng thái dữ liệu chưa sẵn sàng; không tạo cảnh báo xu hướng như thể dữ liệu đã hoàn chỉnh.
+- So sánh cùng metric, bộ lọc, nhóm, mẫu số và cửa sổ tương đương: mặc định so với kỳ liền trước cùng độ dài; có thể bật so sánh cùng kỳ năm trước. Phân biệt thay đổi theo `recvdate` với thay đổi được đưa vào bởi `snapshot_as_of`/batch. Snapshot mới có thể làm thay đổi ngược số liệu của các tháng nhận báo cáo trước đó.
+- Chọn phép đo theo kiểu dữ liệu: PSI hoặc Jensen–Shannon divergence cho phân phối phân loại/nhóm; KS hoặc Wasserstein distance cho biến liên tục như tuổi hay onset delay; theo dõi riêng tỷ lệ thiếu/UNKNOWN. Với symptom profile, so vector tỷ lệ symptom trong các báo cáo của từng cửa sổ, không chỉ tổng số report. Count và denominator vẫn được kiểm tra để phân biệt thay đổi khối lượng dữ liệu với thay đổi cơ cấu.
+- Mỗi rule phải khai báo feature/metric, baseline/reference window, current window, phép đo shift, threshold, minimum sample size và denominator, cửa sổ kiểm tra, phiên bản rule và mức cảnh báo. Chỉ phát warning khi đủ mẫu và statistic vượt threshold đã hiệu chỉnh; có thể yêu cầu vượt ngưỡng qua nhiều cửa sổ liên tiếp để giảm nhiễu. Hiệu chỉnh threshold bằng snapshot lịch sử, kiểm tra false positive và kiểm soát multiplicity khi kiểm tra đồng thời nhiều symptom/nhóm. Không dùng một threshold chung cho mọi feature.
+- Khi có warning, nêu shift statistic, threshold, baseline/current distribution, cỡ mẫu và nhóm đóng góp nhiều nhất. Hiển thị count, tỷ lệ và delta tuyệt đối/tương đối như thông tin giải thích phụ. Nếu baseline bằng 0 hoặc không đủ dữ liệu để ước lượng phân phối, ghi rõ không thể tính shift thay vì báo thay đổi vô hạn.
+- Khi vượt threshold distribution-shift, biểu đồ đánh dấu kỳ/nhóm bị ảnh hưởng và mở được chi tiết gồm baseline/current distribution, shift statistic, threshold, tử số/mẫu số hoặc cỡ mẫu phù hợp, delta tham khảo, `as_of`, snapshot/batch, cùng phân rã report mới/cập nhật/bị gỡ/tái phân loại. Lineage cho biết report và trường nguồn nào liên quan tới phần phân phối thay đổi; không suy diễn rằng các report đó là nguyên nhân y khoa.
+- Cảnh báo có trạng thái `new`, `ongoing`, `resolved` (hoặc tương đương), thời điểm tạo và lần cập nhật gần nhất. Cùng một rule và cùng một shift không tạo cảnh báo mới ở mỗi lần refresh; khi statistic trở lại dưới threshold, đánh dấu đã hết điều kiện thay vì xóa lịch sử.
+- Cảnh báo hiển thị ở chế độ chỉ đọc cho người dùng dashboard. Threshold và rule được quản lý có phiên bản, không cho người dùng tùy ý sửa trong giao diện. Cảnh báo distribution shift của dữ liệu EDA được phân biệt với shift feature đầu vào hoặc suy giảm hiệu năng của mô hình.
+
+Các biểu đồ frontend áp dụng hợp đồng cảnh báo gồm A0 Overview, A1 Frequency, A9 Onset timing, A10 Outcomes, A11 Symptom co-occurrence và A12 Symptom by group. Mỗi biểu đồ chỉ bật rule cho metric có định nghĩa, mẫu số, cách so sánh và dữ liệu lịch sử phù hợp; không bắt buộc mọi hình phải phát cảnh báo.
+
 ### 3. Góc nhìn hỗ trợ mô hình
 
 - Hiển thị tín hiệu từ notebook backend tách biệt với xu hướng mô tả: thước đo liên hệ, cỡ mẫu, độ bất định/kết quả kiểm định, cửa sổ phân tích, định nghĩa feature và phiên bản phân tích/mô hình.
@@ -81,17 +96,19 @@ Các kết quả huấn luyện lại cần được diễn giải theo đúng t
 
 ## Công việc dữ liệu/API cần có để truy vết đáng tin cậy
 
-Warehouse hiện có các thành phần hữu ích: `meta.ingestion_batch` lưu nguồn, mode, trạng thái, thời gian và số dòng; `meta.ingestion_batch_row` lưu row hash đã thấy trong từng batch; `core.fct_report` có `batch_id`. Tuy nhiên, notebook hiện chỉ lưu artifact cục bộ, và các bridge fact symptom/vaccine không giữ lineage của từng raw row. Chỉ dựa vào `batch_id` cấp report thì chưa chứng minh được raw symptom/vaccine row nào làm đổi metric dẫn xuất.
+Warehouse có `meta.ingestion_batch` và `meta.ingestion_batch_row` để ghi batch cùng các hash đã quan sát. Lineage phiên bản dòng nằm ở `analytics.v_vaers_source_row_lineage`: mỗi hash nguồn có report ID, khóa dòng, số phiên bản, hash trước đó, tên trường đã đổi, batch đầu/cuối thành công và metadata snapshot. `analytics.v_vaers_snapshot_changes` so sánh hai snapshot ZIP đầy đủ gần nhất theo connector/năm và trả các dòng `NEW`, `UPDATED` hoặc `REMOVED`. Snapshot chỉ đầy đủ khi cả ba connector dùng cùng năm, `snapshot_id`, ngày và checksum; lượt chạy có giới hạn không được tính. Cả hai view chỉ xuất mã/hash và tên trường, không xuất payload raw. `core.fct_report` mang hash nguồn của dòng VAERSDATA được chọn; `core.fct_report_symptom` và `core.fct_report_vaccine` mang các hash đã tạo nên từng cặp report-symptom/report-vaccine. Dùng các hash này để nối fact với view lineage.
+
+Với VAERSVAX, `ORDER` chỉ là khóa ứng viên; khi thiếu thì identity dùng row hash nên không thể nhận ra chắc chắn một dòng cũ đã được sửa. Batch VAERS mới lưu thêm năm dữ liệu và SHA-256 ZIP vào `params`; các batch lịch sử chưa có các trường này sẽ có `dataset_year = NULL` hoặc thiếu checksum, do đó không thể dùng để so snapshot. Các view hiện theo dõi thay đổi ở payload nguồn; phân loại lại do đổi quy tắc cleaning/mapping cần lịch sử phiên bản transform và snapshot core riêng.
 
 Trước khi triển khai đầy đủ chức năng giải thích thay đổi, cần bổ sung:
 
-1. **Lineage có phiên bản:** giữ batch thành công và raw row hash/version cho từng report, symptom, vaccine được dùng trong kết quả core đã publish. Phân biệt row thấy lần đầu với row được quan sát lại hoặc được sửa ở batch sau. Không coi row không đổi là dữ liệu mới chỉ vì nó xuất hiện trong snapshot sau.
+1. **Lineage có phiên bản:** phần nối hash nguồn của report, symptom và vaccine tới batch thành công đã có; snapshot ZIP mới nhất có thể so sánh để tìm row mới, sửa và bị gỡ. Để phân biệt mapping/cleaning làm đổi membership hoặc thay đổi do code transform, cần lưu phiên bản transform/quality và phép so sánh membership core giữa các lần publish. Không coi row không đổi là dữ liệu mới chỉ vì nó xuất hiện trong snapshot sau.
 2. **Snapshot phân tích đã publish:** lưu `run_id`/`snapshot_id`, `as_of`, transform/quality run ID, source batch IDs, phiên bản phân tích, bộ lọc, khoảng thời gian, metric/group key, value và denominator cho từng kết quả dashboard. Giữ snapshot so sánh trước đó để tái tạo delta.
 3. **Bản ghi đóng góp vào delta:** lưu additions/revisions/removals cấp report và phần đóng góp vào metric giữa hai snapshot, nối được về lineage ở trên. Quyết định và ghi rõ thời hạn lưu cũng như quyền xem report ID.
 4. **Analytics model và API:** cung cấp chuỗi xu hướng, delta so sánh, chi tiết đóng góp, dimension lọc và metadata qua endpoint có tham số an toàn, role API chỉ đọc. Mỗi response phải ghi `as_of`, phiên bản, nguồn và ngữ nghĩa mẫu số.
 5. **Publish sau quality gate:** chỉ publish snapshot sau khi batch cần thiết, dbt transform và quality checks đã thành công. Giữ lịch sử lần chạy lỗi để vận hành, nhưng không trộn kết quả dở dang vào snapshot dashboard đang hoạt động.
 
-Cho tới khi bổ sung các phần này, batch page có thể giải thích **khi nào và bao nhiêu dữ liệu đã được lấy**, và trend có thể nhóm theo ngày VAERS nhận. Nhưng dashboard chưa thể khẳng định đáng tin cậy raw row cụ thể nào làm thay đổi từng metric symptom/subgroup.
+Với lineage mới, có thể lần từ một report hoặc cặp symptom/vaccine trong fact về hash nguồn và các batch thành công đã quan sát hash đó. Khi chưa có snapshot phân tích và lịch sử phiên bản transform/quality, dashboard vẫn chưa thể phân rã hoàn toàn delta giữa hai lần publish, đặc biệt với dòng bị gỡ hoặc thay đổi membership do quy tắc xử lý.
 
 ## Trang dashboard gợi ý
 
@@ -105,4 +122,12 @@ Cho tới khi bổ sung các phần này, batch page có thể giải thích **k
 
 ## Phạm vi tài liệu
 
-Tài liệu này đặc tả hành vi và hợp đồng dữ liệu. Chưa triển khai trang dashboard, API route, analytics model, giám sát shift hay code dự báo/huấn luyện lại. Cần chốt target, nhãn thực tế, metric/threshold, lineage và quy trình validation/phê duyệt mô hình trước khi triển khai.
+Tài liệu này đặc tả hành vi và hợp đồng dữ liệu. Chưa triển khai trang dashboard, API route, analytics model, cảnh báo threshold cho EDA, giám sát shift hay code dự báo/huấn luyện lại. Trước khi triển khai cần hiệu chỉnh và version hóa metric/threshold bằng snapshot lịch sử, hoàn thiện lineage và quy trình validation/phê duyệt mô hình.
+
+
+## Shift warnings and change visualizations
+
+Calculate a suitable distribution-shift statistic (for example PSI) to evaluate the configured threshold and emit a read-only warning when the sample-size and quality gates pass. Do not use a PSI bar chart as the primary visualization. Visualizations should show the underlying observed change: bar charts use a diverging layout centered at zero and plot current minus baseline (typically percentage-point change), with direction visible on both sides. For symptom frequency, pair a manufacturer-segmented horizontal frequency chart for the current period with a separate diverging chart of total distinct-report count changes; manufacturer segments count report-manufacturer pairs and can overlap when one report lists multiple manufacturers. Keep the shift statistic, threshold, sample sizes, and warning state in a table or warning detail. Keep existing heatmaps unchanged for now; they continue to show cell-level changes.
+
+
+A12 analyzes the top 10 symptoms against one selected grouping variable at a time (product, manufacturer, dose series, age group, sex, or report year). The frontend heatmap retains subgroup report counts and percentages. The shift prototype places one row per symptom with overlaid baseline/current histograms of P(symptom | group category) across categories; PSI on the normalized conditional-rate profile is the warning statistic.

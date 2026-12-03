@@ -10,6 +10,7 @@ import argparse
 import csv
 import hashlib
 import io
+import json
 import os
 import zipfile
 from collections.abc import Iterator
@@ -18,28 +19,9 @@ from itertools import islice
 from pathlib import Path
 
 from ingestion.base import Connector, RawPage, SourceMeta
-from scripts.landing import LANDING_DOC, parse_rows
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-# CSV của VAERS là Windows-1252; không đoán và không thay ký tự lỗi khi decode.
-ENCODING = "cp1252"
-
-
-def registered_zip(year: int) -> tuple[str, str]:
-    """(đường dẫn, sha256) của ZIP năm `year` trong docs/sources_landing.md — sổ duy nhất.
-
-    File đổi nội dung thì sổ có thêm dòng mới; lấy dòng cuối (số thứ tự lớn nhất).
-    """
-    name = f"{year}VAERSData.zip"
-    rows = [
-        r
-        for r in parse_rows(LANDING_DOC)
-        if r["source"] == "vaers" and Path(r["path"]).name == name
-    ]
-    if not rows:
-        raise ValueError(f"Expected one registered VAERS ZIP for year {year}")
-    latest = max(rows, key=lambda r: r["n"])
-    return latest["path"], latest["sha256"]
+DEFAULT_MANIFEST = Path(__file__).with_name("vaers_landing.json")
 
 
 class VaersCSV(Connector):
@@ -51,15 +33,51 @@ class VaersCSV(Connector):
         zip_path: Path | None = None,
         expected_sha256: str | None = None,
         year: int | None = None,
+        snapshot_as_of: str | None = None,
+        snapshot_id: str | None = None,
         encoding: str | None = None,
         page_size: int = 1000,
     ):
-        self.year = year if year is not None else int(os.environ.get("VAERS_YEAR", "2021"))
-        if zip_path is None or expected_sha256 is None:
-            path, sha256 = registered_zip(self.year)
-        self.zip_path = Path(zip_path) if zip_path is not None else REPO_ROOT / path
-        self.expected_sha256 = expected_sha256 or sha256
-        self.encoding = encoding or ENCODING
+        manifest_path = Path(os.environ.get("VAERS_MANIFEST", DEFAULT_MANIFEST))
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        # Vẫn đọc được manifest một năm cũ; mặc định 2021 để không đổi phạm vi ngầm.
+        datasets = manifest.get("datasets", [manifest])
+        selected_year = year if year is not None else int(os.environ.get("VAERS_YEAR", "2021"))
+        matches = [item for item in datasets if item["year"] == selected_year]
+        selected_as_of = snapshot_as_of or os.environ.get("VAERS_SNAPSHOT_AS_OF")
+        if selected_as_of:
+            matches = [item for item in matches if item.get("snapshot_as_of") == selected_as_of]
+        elif matches:
+            # Manifest ngày mới nhất được chọn mặc định cho từng năm.
+            dated = [item for item in matches if item.get("snapshot_as_of")]
+            if dated:
+                matches = [max(dated, key=lambda item: item["snapshot_as_of"])]
+        if len(matches) != 1:
+            available = sorted(item.get("snapshot_as_of", "<no date>") for item in matches)
+            raise ValueError(
+                f"Expected one registered VAERS snapshot for year {selected_year}; "
+                f"found {len(matches)} (available: {available})"
+            )
+        manifest = matches[0]
+        self.zip_path = Path(zip_path) if zip_path is not None else REPO_ROOT / manifest["path"]
+        self.expected_sha256 = expected_sha256 or manifest["sha256"]
+        self.year = int(manifest["year"])
+        self.snapshot_as_of = manifest.get("snapshot_as_of")
+        if self.snapshot_as_of:
+            try:
+                date.fromisoformat(self.snapshot_as_of)
+            except ValueError as exc:
+                raise ValueError("snapshot_as_of must use YYYY-MM-DD") from exc
+        self.snapshot_id = (
+            snapshot_id
+            or manifest.get("snapshot_id")
+            or (
+                f"vaers-{self.year}-{self.snapshot_as_of}-{self.expected_sha256[:12]}"
+                if self.snapshot_as_of
+                else f"vaers-{self.year}-legacy-{self.expected_sha256[:12]}"
+            )
+        )
+        self.encoding = encoding or manifest["encoding"]
         if page_size <= 0:
             raise ValueError("page_size must be positive")
         self.page_size = page_size
@@ -72,6 +90,16 @@ class VaersCSV(Connector):
             update_frequency="Manual registered snapshot",
             owner="Source & Crawler A",
         )
+
+    def batch_params(self) -> dict:
+        params = {
+            "year": self.year,
+            "snapshot_id": self.snapshot_id,
+            "dataset_sha256": self.expected_sha256,
+        }
+        if self.snapshot_as_of:
+            params["snapshot_as_of"] = self.snapshot_as_of
+        return params
 
     def fetch_live(self, since: date | None) -> Iterator[RawPage]:
         if since is not None:

@@ -6,6 +6,10 @@ ETL     := $(COMPOSE) run --rm $(RUN_FLAGS) etl
 SOURCE  ?=
 # live | mock. Để trống thì lấy SOURCE_MODE trong .env, không có thì live.
 SOURCE_MODE ?=
+# Chọn một năm VAERS khi ingest một connector riêng; bỏ trống thì connector mặc định 2021.
+VAERS_YEAR ?=
+# Ngày snapshot VAERS; bỏ trống để chọn snapshot mới nhất trong manifest.
+VAERS_SNAPSHOT_AS_OF ?=
 # CI đặt RUN_FLAGS=-T (không có TTY)
 RUN_FLAGS ?=
 # Người tải file vào data/landing (make landing-register). Để trống thì lấy git user.name.
@@ -14,15 +18,26 @@ BY ?= $(shell git config user.name)
 ifneq ($(SOURCE_MODE),)
 MODE_ENV := -e SOURCE_MODE=$(SOURCE_MODE)
 endif
-ETL_INGEST := $(COMPOSE) run --rm $(RUN_FLAGS) $(MODE_ENV) etl
+ifneq ($(VAERS_YEAR),)
+VAERS_YEAR_ENV := -e VAERS_YEAR=$(VAERS_YEAR)
+endif
+ifneq ($(VAERS_SNAPSHOT_AS_OF),)
+VAERS_SNAPSHOT_ENV := -e VAERS_SNAPSHOT_AS_OF=$(VAERS_SNAPSHOT_AS_OF)
+VAERS_SNAPSHOT_ARG := --snapshot-as-of $(VAERS_SNAPSHOT_AS_OF)
+endif
+ETL_INGEST := $(COMPOSE) run --rm $(RUN_FLAGS) $(MODE_ENV) $(VAERS_YEAR_ENV) $(VAERS_SNAPSHOT_ENV) etl
 
 .PHONY: help up down build migrate ingest transform quality test lint dashboard all reset lineage demo-break psql logs mock mock-check landing-register landing-verify landing-fetch landing-upload publish load-analysis
 
 help:
 	@echo make up         - khoi dong Postgres, cho healthy, build image Python
 	@echo make migrate    - ap dung migration chua chay + cap quyen role
+	@echo make ingest SOURCE=vaers - nap ca 6 nam VAERS (3 bang moi nam)
+	@echo make ingest SOURCE=vaers VAERS_YEAR=2026 VAERS_SNAPSHOT_AS_OF=YYYY-MM-DD - nap snapshot cu the
+	@echo make ingest SOURCE=vaers_data VAERS_YEAR=2022 - nap rieng mot connector/nam
 	@echo make ingest     - chay toan bo connector (SOURCE=source_demo, SOURCE_MODE=live/mock)
 	@echo make landing-register SOURCE=vaers - ghi sha256 file tai tay trong data/landing vao docs/sources_landing.md
+	@echo make landing-register SOURCE=vaers VAERS_SNAPSHOT_AS_OF=YYYY-MM-DD - dang ky snapshot va cap nhat manifest
 	@echo make landing-verify   - kiem lai sha256 moi file da dang ky, exit 1 neu lech
 	@echo make landing-fetch    - tai file nguon tai tay tu GitHub Release ve data/landing
 	@echo make landing-upload SOURCE=vaers - day file da dang ky len GitHub Release (can gh)
@@ -56,6 +71,8 @@ migrate:
 ingest: landing-verify
 ifeq ($(SOURCE),)
 	$(ETL_INGEST) python -m ingestion.cli run-all
+else ifeq ($(SOURCE),vaers)
+	$(ETL_INGEST) python -m ingestion.cli run-vaers-all $(VAERS_SNAPSHOT_ARG)
 else
 	$(ETL_INGEST) python -m ingestion.cli run --source $(SOURCE)
 endif
@@ -64,7 +81,7 @@ landing-register:
 ifeq ($(SOURCE),)
 	$(error Thieu SOURCE, vi du: make landing-register SOURCE=vaers)
 endif
-	$(ETL) python -m scripts.landing register --source $(SOURCE) --by "$(BY)"
+	$(ETL) python -m scripts.landing register --source $(SOURCE) --by "$(BY)" $(if $(filter vaers,$(SOURCE)),$(VAERS_SNAPSHOT_ARG))
 
 landing-verify:
 	$(ETL) python -m scripts.landing verify $(if $(SOURCE),--only $(SOURCE))

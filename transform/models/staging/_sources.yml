@@ -22,3 +22,5 @@ sources:
     tables:
       - name: ingestion_batch
         description: Lô nạp; staging chỉ lấy dòng thuộc lô success.
+      - name: ingestion_batch_row
+        description: Các row hash đã xuất hiện trong từng batch, kể cả khi hash đã có trong raw.

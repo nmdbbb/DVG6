@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import getpass
 import hashlib
+import json
 import os
 import re
 import sys
@@ -33,6 +34,7 @@ import typer
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LANDING_DIR = REPO_ROOT / "data" / "landing"
 LANDING_DOC = REPO_ROOT / "docs" / "sources_landing.md"
+VAERS_MANIFEST = REPO_ROOT / "ingestion" / "sources" / "vaers_landing.json"
 
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 IGNORED_NAMES = {".gitkeep"}
@@ -127,6 +129,84 @@ def register(
     return added
 
 
+def register_vaers_snapshots(
+    manifest_path: Path,
+    added_lines: list[str],
+    snapshot_as_of: str | None,
+) -> list[dict]:
+    """Append newly landed annual VAERS ZIPs to the connector manifest."""
+    zip_rows = []
+    for line in added_lines:
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) != 7:
+            continue
+        rel_path, sha = cells[2].strip("`"), cells[6].strip("`")
+        match = re.fullmatch(r"(\d{4})VAERSData\.zip", Path(rel_path).name, re.IGNORECASE)
+        if match:
+            zip_rows.append((int(match.group(1)), rel_path, sha))
+        else:
+            raise SystemExit(
+                f"Tên ZIP VAERS không theo mẫu YYYYVAERSData.zip: {rel_path}"
+            )
+
+    if not zip_rows:
+        return []
+    if not snapshot_as_of:
+        raise SystemExit(
+            "File VAERS mới được đăng ký trong sources_landing.md nhưng thiếu "
+            "--snapshot-as-of. Hãy dùng ngày dữ liệu do nguồn công bố (YYYY-MM-DD)."
+        )
+    try:
+        date.fromisoformat(snapshot_as_of)
+    except ValueError as exc:
+        raise SystemExit("--snapshot-as-of phải theo định dạng YYYY-MM-DD") from exc
+
+    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if "datasets" in payload:
+        datasets = payload["datasets"]
+    elif "year" in payload:
+        datasets = [dict(payload)]
+        payload = {"datasets": datasets}
+    else:
+        datasets = []
+        payload["datasets"] = datasets
+    appended = []
+    for year, rel_path, sha in zip_rows:
+        existing_path = [item for item in datasets if item.get("path") == rel_path]
+        if existing_path:
+            if any(item.get("sha256") != sha for item in existing_path):
+                raise SystemExit(
+                    f"Path landing đã có trong manifest nhưng checksum khác: {rel_path}. "
+                    "Hãy dùng thư mục snapshot mới; không ghi đè ZIP cũ."
+                )
+            continue
+        same_cutoff = [
+            item
+            for item in datasets
+            if item.get("year") == year and item.get("snapshot_as_of") == snapshot_as_of
+        ]
+        if same_cutoff:
+            raise SystemExit(
+                f"Đã có snapshot VAERS cho năm {year} ngày {snapshot_as_of}. "
+                "Hãy chọn một ngày cutoff khác để manifest có thể chọn duy nhất snapshot."
+            )
+        prior_year = next((item for item in datasets if item.get("year") == year), {})
+        entry = {
+            "year": year,
+            "snapshot_as_of": snapshot_as_of,
+            "path": rel_path,
+            "sha256": sha,
+            "encoding": prior_year.get("encoding", "cp1252"),
+        }
+        datasets.append(entry)
+        appended.append(entry)
+
+    manifest_path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    return appended
+
+
 def _matches(row_source: str, only: str | None) -> bool:
     # Nguồn đăng ký là "vaers", connector là "vaers_data" / "vaers_vax" / ...
     return only is None or only == row_source or only.startswith(row_source + "_")
@@ -160,12 +240,46 @@ def verify(doc: Path, repo_root: Path, only: str | None = None) -> list[str]:
 def register_cmd(
     source: str = typer.Option(..., "--source", "-s", help="Tên thư mục con của data/landing/."),
     by: str = typer.Option("", "--by", help="Người tải (mặc định: $LANDING_BY, rồi tên user)."),
+    snapshot_as_of: str = typer.Option(
+        None,
+        "--snapshot-as-of",
+        help="Ngày dữ liệu của ZIP VAERS mới (YYYY-MM-DD), không phải ngày tải file.",
+    ),
 ) -> None:
     by = by or os.environ.get("LANDING_BY") or getpass.getuser()
+    if source == "vaers":
+        registered = {(row["path"], row["sha256"]) for row in parse_rows(LANDING_DOC)}
+        src_dir = LANDING_DIR / source
+        new_files = [
+            path
+            for path in src_dir.rglob("*")
+            if path.is_file()
+            and path.name not in IGNORED_NAMES
+            and (_rel(path, REPO_ROOT), sha256_of(path)) not in registered
+        ] if src_dir.is_dir() else []
+        for path in new_files:
+            if not re.fullmatch(r"\d{4}VAERSData\.zip", path.name, re.IGNORECASE):
+                raise SystemExit(f"Tên ZIP VAERS không theo mẫu YYYYVAERSData.zip: {path.name}")
+        if new_files and not snapshot_as_of:
+            raise SystemExit(
+                "VAERS ZIP mới cần ngày dữ liệu nguồn. "
+                "Chạy make landing-register SOURCE=vaers VAERS_SNAPSHOT_AS_OF=YYYY-MM-DD."
+            )
+        if new_files:
+            try:
+                date.fromisoformat(snapshot_as_of)
+            except ValueError as exc:
+                raise SystemExit("VAERS_SNAPSHOT_AS_OF phải theo định dạng YYYY-MM-DD") from exc
     added = register(source, LANDING_DOC, LANDING_DIR, REPO_ROOT, by, date.today().isoformat())
     if not added:
         typer.echo("Mọi file đã đăng ký với đúng sha256; không thêm dòng nào.")
         return
+    if source == "vaers":
+        for entry in register_vaers_snapshots(VAERS_MANIFEST, added, snapshot_as_of):
+            typer.echo(
+                f"Manifest VAERS: year={entry['year']} as_of={entry['snapshot_as_of']} "
+                f"path={entry['path']}"
+            )
     for line in added:
         typer.echo(f"Đã thêm: {line}")
 

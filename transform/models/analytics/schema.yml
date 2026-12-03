@@ -300,3 +300,102 @@ models:
         description: Lô nạp (meta.ingestion_batch.batch_id) cung cấp bản ghi gốc của báo cáo bị loại.
       - name: rule_version
         description: Phiên bản quy tắc khử trùng lặp.
+  - name: v_vaers_source_row_lineage
+    description: >
+      View read-only về phiên bản dòng VAERS đã được xác nhận trong batch thành công.
+      Mỗi dòng là một hash nguồn của report, symptom row hoặc vaccine row; payload gốc không được xuất ra.
+    columns:
+      - name: source_table
+        description: Bảng raw chứa dòng nguồn.
+      - name: source_name
+        description: Connector đã đọc dòng nguồn.
+      - name: dataset_year
+        description: Năm snapshot VAERS ghi trong params của batch; NULL với batch lịch sử chưa lưu năm.
+      - name: vaers_id
+        description: Mã report nguồn, có thể NULL nếu nguồn thiếu mã.
+      - name: source_record_key
+        description: Khóa ghép report; riêng vaccine dùng ORDER như khóa ứng viên hoặc row hash nếu thiếu.
+      - name: identity_method
+        description: Cách tạo khóa dòng; VAERS_ID, VAERS_ID_AND_ORDER_CANDIDATE hoặc ROW_HASH.
+      - name: version_number
+        description: Thứ tự hash khác nhau được quan sát cho khóa dòng trong phạm vi connector/năm.
+      - name: change_type
+        description: NEW cho hash đầu tiên, UPDATED cho hash tiếp theo theo khóa dòng.
+      - name: change_reason
+        description: FIRST_SUCCESSFUL_OBSERVATION hoặc SOURCE_ROW_HASH_CHANGED.
+      - name: source_row_hash
+        description: Hash đầy đủ của dòng raw nguồn.
+      - name: previous_source_row_hash
+        description: Hash phiên bản trước, NULL nếu đây là phiên bản đầu tiên.
+      - name: changed_fields
+        description: Danh sách tên cột khác với payload của phiên bản trước; không chứa giá trị nhạy cảm.
+      - name: raw_first_batch_id
+        description: Batch đầu tiên chèn hash vào raw, có thể là batch thất bại.
+      - name: raw_ingested_at
+        description: Thời điểm hash được chèn lần đầu vào raw.
+      - name: first_seen_batch_id
+        description: Batch thành công đầu tiên ghi nhận hash này.
+      - name: first_seen_at
+        description: Thời điểm hoàn tất batch thành công đầu tiên ghi nhận hash.
+      - name: last_seen_batch_id
+        description: Batch thành công gần nhất ghi nhận hash này.
+      - name: last_seen_at
+        description: Thời điểm batch thành công gần nhất ghi nhận hash.
+      - name: last_seen_source_mode
+        description: Chế độ live/mock của lần ghi nhận thành công gần nhất.
+      - name: last_seen_dataset_sha256
+        description: SHA-256 snapshot VAERS của batch gần nhất nếu có metadata.
+      - name: first_snapshot_as_of
+        description: Ngày snapshot đầu tiên có chứa phiên bản dòng này.
+      - name: last_snapshot_as_of
+        description: Ngày snapshot gần nhất có chứa phiên bản dòng này.
+      - name: first_snapshot_id
+        description: Mã snapshot đầu tiên có chứa phiên bản dòng này.
+      - name: last_snapshot_id
+        description: Mã snapshot gần nhất có chứa phiên bản dòng này.
+      - name: successful_batch_count
+        description: Số batch thành công trong phạm vi năm ghi nhận cùng hash.
+
+  - name: v_vaers_snapshot_changes
+    description: >
+      So sánh hai snapshot ZIP VAERS thành công gần nhất theo connector/năm.
+      Chỉ có dữ liệu cho snapshot có year và SHA-256 trong batch params.
+    columns:
+      - name: source_name
+        description: Connector nguồn của hai snapshot được so sánh.
+      - name: source_table
+        description: Bảng raw chứa dòng nguồn thay đổi.
+      - name: dataset_year
+        description: Năm VAERS mà hai snapshot bao phủ.
+      - name: previous_dataset_sha256
+        description: SHA-256 ZIP của snapshot trước.
+      - name: current_dataset_sha256
+        description: SHA-256 ZIP của snapshot hiện tại.
+      - name: previous_snapshot_id
+        description: Mã snapshot trước trong cặp được so sánh.
+      - name: current_snapshot_id
+        description: Mã snapshot mới hơn trong cặp được so sánh.
+      - name: previous_snapshot_as_of
+        description: Ngày dữ liệu của snapshot trước.
+      - name: current_snapshot_as_of
+        description: Ngày dữ liệu của snapshot hiện tại.
+      - name: previous_batch_id
+        description: Batch thành công gần nhất cho snapshot trước.
+      - name: current_batch_id
+        description: Batch thành công gần nhất cho snapshot hiện tại.
+      - name: vaers_id
+        description: Mã report VAERS nếu nguồn cung cấp.
+      - name: source_record_key
+        description: Khóa dùng so sánh row giữa snapshot; với VAERSVAX có thể dựa vào ORDER.
+      - name: identity_method
+        description: Chỉ ra độ tin cậy/loại khóa nguồn được dùng.
+      - name: change_type
+        description: NEW, UPDATED hoặc REMOVED giữa hai snapshot ZIP.
+      - name: change_reason
+        description: Mô tả thay đổi theo sự hiện diện hoặc nội dung dòng trong snapshot.
+      - name: previous_source_row_hash
+        description: Hash dòng trong snapshot trước, NULL nếu dòng mới.
+      - name: current_source_row_hash
+        description: Hash dòng hiện tại, NULL nếu dòng bị gỡ khỏi snapshot.
+      - name: changed_fields
+        description: Tên trường thay đổi; rỗng cho NEW/REMOVED vì không có cặp payload để diff.

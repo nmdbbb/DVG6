@@ -32,6 +32,8 @@ make dashboard          # http://localhost:5173 · API: http://localhost:8000/do
 |---|---|
 | `make all` | up → migrate → ingest → transform → quality |
 | `make ingest SOURCE_MODE=mock` | nạp từ mock server thay vì nguồn thật (mặc định `live`) |
+| `make ingest SOURCE=vaers` | nạp cả ba bảng VAERS cho mọi năm trong manifest |
+| `make ingest SOURCE=vaers_data VAERS_YEAR=2022` | nạp riêng một bảng VAERS cho năm chỉ định |
 | `make mock-check` | nạp live rồi mock, so khớp số dòng và `_row_hash` của hai lô |
 | `make mock` | chạy riêng mock server, http://localhost:8001 |
 | `make reset` | xóa sạch warehouse rồi dựng lại từ số không |

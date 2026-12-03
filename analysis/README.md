@@ -2,13 +2,17 @@
 
 ## Mục đích và phạm vi
 
-Notebook trong `analysis/notebooks/` thực hiện các phân tích A0–A12 trong
-[`docs/analysis_plan.md`](../docs/analysis_plan.md). Notebook đọc warehouse bằng role
+`frontend/00_noise_detection.ipynb` là notebook preprocessing đầu tiên: nó xếp hạng report
+bất thường bằng Hamming k-NN và rare-pattern scoring. Các phân tích A0–A12 trong
+[`docs/analysis_plan.md`](../docs/analysis_plan.md) tiếp tục phân tích trực tiếp triệu chứng.
+Notebook đọc warehouse bằng role
 PostgreSQL `analyst` và hiện lưu CSV/hình cục bộ trong `analysis/reports/`; chúng chưa
 publish kết quả vào PostgreSQL.
 
-Mỗi notebook là entry point ngắn, còn truy vấn và phép tính được đặt trong
-analysis/eda_workflows.py để tránh lệch logic giữa các lần chạy.
+Noise detection xuất hai điểm review ở cấp report cùng pattern hiếm nhất tìm được. Đây là
+phân tích hỗ trợ rà soát, không tự gán nhãn nhiễu và không loại report khỏi warehouse.
+Workflow EDA nằm trong `analysis/eda_workflows.py`; scoring nằm trong
+`analysis/noise_detection.py`.
 
 ## Phân vai frontend/backend
 
@@ -19,6 +23,12 @@ analysis/eda_workflows.py để tránh lệch logic giữa các lần chạy.
 Danh sách vai trò và yêu cầu dashboard theo thời gian nằm trong
 [`docs/dashboard_analysis_contract.md`](../docs/dashboard_analysis_contract.md).
 `analysis/generate_notebooks.py` giữ việc sinh notebook đúng hai thư mục này.
+
+Prototype distribution shift trong [`notebooks/prototype/`](notebooks/prototype/) ánh xạ từng notebook
+với frontend EDA A0, A1, A9, A10, A11 và A12. Mỗi notebook tích hợp phần xem report contributors
+và source lineage ngay dưới kết quả delta/shift. Bộ này mặc định đọc PostgreSQL local bằng role `analyst`; có thể chuyển sang dữ liệu mô phỏng
+để chạy không cần database. Threshold chỉ minh họa và chưa được hiệu chỉnh cho production. Xem README trong thư mục prototype để biết phép đo và
+mẫu số tương ứng của từng EDA.
 
 Các workflow top-N giữ quy tắc chọn top-N đã ghi trong notebook; triệu chứng COVID-19
 được giữ trong tập ứng viên và xuất hiện nếu đạt thứ hạng. A0 không chọn danh sách triệu chứng.
@@ -39,8 +49,9 @@ decision_log trước, và cột "năm" trong A3/A12 mới có nghĩa.
 
 4. Đặt ANALYST_PASSWORD trong DVG6/.env. Notebook kết nối local tại localhost:5432,
    database qtdl, user analyst. Không lưu URL owner trong notebook.
-5. Chạy `frontend/00_eda_overview.ipynb`, rồi notebook cần thiết trong `frontend/` hoặc
-   `backend/`. Dùng Restart Kernel and Run All để chạy lại từ đầu.
+5. Chạy `frontend/00_noise_detection.ipynb` để tính hai loại anomaly score. Sau đó chạy
+   notebook EDA frontend/backend cần dùng; các notebook này làm việc trực tiếp với symptom
+   facts, không phụ thuộc artifact sinh nhãn. Dùng Restart Kernel and Run All để chạy lại.
 
 Nếu thiếu relation hoặc bảng rỗng, workflow báo rõ điều kiện chưa đạt. make transform
 chỉ tạo những model có file SQL; không thể tự tạo bridge fact chưa được triển khai.
@@ -49,10 +60,11 @@ chỉ tạo những model có file SQL; không thể tự tạo bridge fact chư
 
 | Notebook | Mục tiêu | Bảng core chính | Đầu ra |
 |---|---|---|---|
-| 00_eda_overview.ipynb | Quy mô, độ đầy đủ, nhân khẩu học, xu hướng thời gian | fct_report và dimensions | CSV profile/counts, biểu đồ theo tháng |
-| 01_eda_frequency.ipynb | A1: top 10 triệu chứng theo hãng | symptom/vaccine facts và dimensions | Bảng tần suất, phần trăm, hình |
-| 02_age_sex_heatmap.ipynb | A2: top 10 triệu chứng theo nhóm tuổi × giới | report/symptom facts, age/sex/symptom dimensions | Hai bảng tỷ lệ (male, female), heatmap tách theo giới |
-| 03_correlation_all_symptoms.ipynb | A3: kiểm định độc lập giữa các biến phân loại | report, symptom, vaccine, age và sex facts/dimensions | Bốn bảng chéo, Chi-square, p đã hiệu chỉnh và Cramer's V |
+| 00_noise_detection.ipynb | Xếp hạng report bất thường bằng Hamming k-NN và rare-pattern scoring | report/symptom facts | Hai score, percentile review flags, pattern hiếm nhất, CSV và biểu đồ |
+| 01_eda_overview.ipynb | Quy mô, độ đầy đủ, nhân khẩu học, xu hướng thời gian | fct_report và dimensions | CSV profile/counts, biểu đồ theo tháng |
+| 02_eda_frequency.ipynb | A1: tần suất tổng của top 10 triệu chứng; tùy chọn chia theo ba hãng | symptom fact; vaccine fact khi bật chia hãng | Bảng số báo cáo duy nhất và biểu đồ cột tổng hoặc chia theo hãng |
+| 02_age_sex_heatmap.ipynb | A2: top 10 triệu chứng theo nhóm tuổi × giới | report/symptom facts, age/sex dimensions | Hai bảng tỷ lệ (male, female), heatmap tách theo giới |
+| 03_correlation_all_symptoms.ipynb | A3: kiểm định độc lập giữa các biến phân loại | report, symptom, vaccine, age và sex facts/dimensions | Chi-square, p đã hiệu chỉnh và Cramer's V |
 | 04_clustering.ipynb | A4: phân cụm hồ sơ triệu chứng theo tuổi | report/symptom facts, age/symptom dimensions | Ma trận hồ sơ tuổi, dendrogram |
 | 05_arm.ipynb | A5: luật triệu chứng đồng xuất hiện | report/symptom facts, symptom dimension | Luật với support, confidence, lift |
 | 06_som.ipynb | A6: SOM trên ma trận báo cáo × triệu chứng | report/symptom facts | component planes, U-Matrix, neuron assignments và codebook |
@@ -61,17 +73,41 @@ chỉ tạo những model có file SQL; không thể tự tạo bridge fact chư
 | 09_onset_timing.ipynb | A9: onset lag từ VAX_DATE đến ONSET_DATE | report/symptom facts, symptom dimension | Box plot top 5; histogram khi chọn symptom cụ thể; CSV thống kê |
 | 10_outcomes_by_symptom.ipynb | A10: cờ kết quả theo triệu chứng | report, symptom, vaccine, age facts/dimensions | Heatmap phần trăm kèm số báo cáo có cờ / mẫu số |
 | 11_symptom_cooccurrence.ipynb | A11: symptom co-occurrence | report/symptom facts, symptom dimension | Count and lift heatmaps; pair metrics CSV |
-| 12_symptom_by_group.ipynb | A12: compare symptom percentages by vaccine, dose series, age, sex, or year | report/vaccine/symptom facts and dimensions | Filterable small-multiple heatmap with subgroup n; detailed CSV |
+| 12_symptom_by_group.ipynb | A12: top 10 symptom percentages by one selected variable | report/vaccine/symptom facts and dimensions | Heatmap with subgroup n and one selected variable; detailed CSV |
+
+### Noise detection cho rà soát report
+
+`00_noise_detection.ipynb` chọn triệu chứng có prevalence tối thiểu (mặc định 0,5% trên
+toàn bộ `core.fct_report`, giới hạn tối đa 100 feature) rồi lấy mẫu deterministic tối đa
+5.000 report để chấm điểm. Hamming k-NN đo khoảng cách trung bình tới k report gần nhất.
+Rare-pattern scoring đo surprisal trung bình của các cặp triệu chứng; report chỉ có một
+triệu chứng dùng surprisal theo prevalence triệu chứng đó. Hai điểm có percentile 99 làm
+ngưỡng review ban đầu, không phải ngưỡng loại bỏ. Kết quả lưu tại
+`analysis/reports/tables/00_noise_detection_scores.csv` và prevalence tại
+`00_noise_detection_symptom_prevalence.csv`. Tạo notebook bằng
+`py analysis/create_noise_detection_notebook.py`.
+
+Các điểm phụ thuộc sample, prevalence threshold và danh sách feature. Hamming có thể bị
+ảnh hưởng bởi nhiều feature vắng mặt; rare pairs có thể hiếm nhưng hợp lệ. Dùng các kết quả
+để ưu tiên review và đối chiếu lineage/nguồn, không để tự động sửa hoặc loại report. Các
+notebook EDA A1–A12 tiếp tục phân tích symptom trực tiếp, không phụ thuộc noise score.
+
+    py -m pip install -r analysis/requirements.txt
+
+Noise scores hiện là prototype để analyst review, chưa được tích hợp vào API.
+`analysis/generate_notebooks.py` sinh các EDA A0–A12.
 
 ## Phương pháp và giả định theo notebook
 
-### A1 — Tần suất theo hãng
+### A1 — Tần suất triệu chứng
 
-Top 10 symptoms, including COVID-19 and SARS-CoV-2 test-positive entries when they rank in the top 10, are selected by distinct report count. The distinct
-report_key–manufacturer được tạo trước khi nối symptom fact để một báo cáo không bị
-đếm lặp cho cùng hãng. Biểu đồ cột nhóm dùng phần trăm báo cáo của từng hãng trên
-trục Y; mẫu số là tổng báo cáo có hãng đó. Một báo cáo có thể thuộc nhiều hãng nếu
-nguồn có nhiều sản phẩm.
+Mặc định, A1 lấy top 10 triệu chứng theo số `report_key` duy nhất có triệu chứng đó
+trên toàn bộ dữ liệu và vẽ số báo cáo trên trục Y. Đặt
+`SPLIT_BY_MANUFACTURER = True` trong notebook để phân rã số đếm theo
+Pfizer-BioNTech, Moderna và Janssen. Khi bật chế độ này, số đếm là các cặp báo cáo–hãng
+duy nhất; một báo cáo có thể liệt kê nhiều hãng nên các phần hãng có thể chồng lấp và
+tổng cột không nhất thiết bằng tần suất tổng. Đây là số báo cáo VAERS, không phải tỷ lệ
+người tiêm gặp triệu chứng hay nguy cơ theo hãng.
 
 ### A2 — Heatmap tuổi và giới
 
@@ -180,8 +216,6 @@ Run `frontend/11_symptom_cooccurrence.ipynb`; outputs are `11_symptom_cooccurren
 
 ### A12 - Compare symptom reporting across groups
 
-A12 lets the analyst choose two different dimensions from product, manufacturer, dose series, age group, sex, and report year. For every observed group pair and each selected symptom, the CSV reports the distinct subgroup report count, distinct reports with the symptom, and percentage. Missing/unspecified values are retained as UNKNOWN. The heatmap shows the top five symptoms by default; set an exact `selected_symptom` to show one symptom, and set `top_n` to change the CSV symptom set.
-
-The chart limits each axis to the 10 largest groups plus UNKNOWN when present; the CSV keeps all observed groups. VAERS can record multiple vaccines on one report, so a report may appear in multiple product/manufacturer/dose-series groups. These are report percentages, not rates among vaccinated people. The source provides `dose_series`, not a separate per-product dose number.
+A12 selects one variable from product, manufacturer, dose series, age group, sex, or report year. It displays the top 10 symptoms across that variable. Each heatmap cell shows distinct reports with the symptom / distinct reports in the subgroup, plus the percentage. Missing/unspecified values remain as UNKNOWN. Product, manufacturer, and dose-series groups may overlap when a report lists multiple vaccines. These are report percentages, not risks among vaccinated people.
 
 Outputs: `12_symptom_percentage_by_group.png` and `12_symptom_percentage_by_group.csv`.

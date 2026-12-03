@@ -55,6 +55,8 @@ erDiagram
 | `meta.quality_run` | `quality/runner.py` | kết quả từng check, nhóm theo `run_id` |
 | `meta.table_profile`, `meta.column_profile` | `quality/runner.py` | số dòng, tỉ lệ NULL mọi bảng |
 
+`analytics.v_vaers_source_row_lineage` nối hash của các dòng raw VAERS với những batch thành công đã quan sát chúng. View lưu version theo report/key nguồn, batch đầu/cuối, hash trước đó, ngày/mã snapshot và tên trường đổi; không xuất payload raw. `analytics.v_vaers_snapshot_changes` so sánh hai snapshot ZIP đầy đủ gần nhất mỗi connector/năm để nêu row mới, sửa hoặc bị gỡ. Snapshot đầy đủ được định nghĩa là cả ba connector thành công với cùng năm, `snapshot_id`, `snapshot_as_of` và checksum; lượt chạy có `limit` bị loại. `stg_vaers__active_snapshot_batches` chọn snapshot mới nhất hoàn chỉnh cho mỗi năm, và staging/core chỉ đọc các batch đó. Các fact core giữ `source_row_hash` ở report grain và `source_row_hashes` ở symptom/vaccine grain để truy ngược từ metric tới các view này. Batch VAERS mới ghi `year`, `snapshot_as_of`, `snapshot_id` và `dataset_sha256` trong params; batch lịch sử thiếu metadata đó không tham gia so snapshot.
+
 ## Cột kỹ thuật bắt buộc ở mọi bảng raw
 
 `_batch_id uuid not null`, `_source_name text not null`, `_ingested_at timestamptz not null default now()`, `_row_hash text not null` (unique index), `_payload jsonb`.

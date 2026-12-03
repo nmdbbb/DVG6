@@ -35,9 +35,10 @@ Trang tải của CDC có CAPTCHA nên **không** tự động hóa việc tải
    nhau. Chỉ người tải tay lần đầu mới làm bước 3 bên dưới.
 2. `make landing-verify` — in `Landing: N file khớp checksum`. Lệch hoặc thiếu file thì exit 1 kèm sha256 đúng cần tải.
 3. Chỉ người **tải tay lần đầu** (hoặc khi nguồn đổi dữ liệu): đặt file vào
-   `data/landing/<nguồn>/<ngày>/`, chạy `make landing-register SOURCE=vaers` (đặt `BY="Tên"` nếu
-   không muốn lấy `git config user.name`) rồi `make landing-upload SOURCE=vaers` để đưa lên
-   Release cho cả nhóm. Commit `sources_landing.md` cùng một dòng mới trong `decision_log.md`.
+   `data/landing/<nguồn>/<ngày>/`, chạy `make landing-register SOURCE=vaers
+   VAERS_SNAPSHOT_AS_OF=YYYY-MM-DD` rồi `make landing-upload SOURCE=vaers` để đưa lên Release
+   cho cả nhóm. Với VAERS, lệnh đăng ký đồng thời cập nhật manifest. Commit các metadata mới
+   trong `sources_landing.md`, `vaers_landing.json` và decision log nếu phạm vi dữ liệu đổi.
    File đổi nội dung thì thêm dòng mới, không sửa dòng cũ.
 
 `make ingest` luôn chạy `landing-verify` trước, nên file bị sửa dù một byte cũng không được nạp.

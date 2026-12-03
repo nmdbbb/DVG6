@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import json
+import sys
 import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOK_DIR = ROOT / "analysis" / "notebooks"
+sys.path.insert(0, str(ROOT))
 
 # Keep generated entry points aligned with the hand-maintained frontend/backend split.
 FRONTEND_NOTEBOOKS = {
-    "00_eda_overview.ipynb",
-    "01_eda_frequency.ipynb",
+    "01_eda_overview.ipynb",
+    "02_eda_frequency.ipynb",
     "09_onset_timing.ipynb",
     "10_outcomes_by_symptom.ipynb",
     "11_symptom_cooccurrence.ipynb",
@@ -46,15 +48,15 @@ from analysis.notebook_utils import FIGURES_DIR, TABLES_DIR
 
 WORKFLOWS = [
     (
-        "00_eda_overview.ipynb",
+        "01_eda_overview.ipynb",
         "EDA tổng quan VAERS",
         "Kiểm tra các relation core, quy mô bảng, độ đầy đủ của thuộc tính báo cáo, phân bố nhân khẩu học và xu hướng theo thời gian trong phạm vi đang có ở core.",
         "run_overview",
     ),
     (
-        "01_eda_frequency.ipynb",
-        "A1 — Tần suất triệu chứng theo hãng vắc xin",
-        "Select the 10 most reported symptoms, including COVID-19-related entries if they rank in the top 10, and compare rates by manufacturer.",
+        "02_eda_frequency.ipynb",
+        "A1 — Tần suất tổng của triệu chứng",
+        "Count distinct reports for the top 10 symptoms overall; optionally display counts split by Pfizer-BioNTech, Moderna, and Janssen.",
         "run_a1",
     ),
     (
@@ -119,8 +121,8 @@ WORKFLOWS = [
     ),
     (
         "12_symptom_by_group.ipynb",
-        "A12 — So sánh triệu chứng theo nhóm",
-        "So sánh số lượng và phần trăm báo cáo có triệu chứng theo sản phẩm, hãng, dose series, tuổi, giới hoặc năm.",
+        "A12: Symptom percentages by one variable",
+        "Show the top 10 symptoms across one selected variable: product, manufacturer, dose series, age group, sex, or report year.",
         "run_a12",
     ),
 ]
@@ -196,6 +198,29 @@ for filename, title, description, workflow in WORKFLOWS:
                 "Điểm ngoại lệ bị ẩn khỏi hình để dễ đọc, nhưng min/max vẫn có trong bảng CSV. "
                 "Mỗi hàng là phân bố tuổi của các báo cáo riêng biệt có triệu chứng đó; một báo cáo có thể xuất hiện ở nhiều hàng triệu chứng.",
             ),
+        )
+    if filename == "02_eda_frequency.ipynb":
+        notebook["cells"][0] = make_cell(
+            "markdown",
+            "# A1 — Tần suất tổng của triệu chứng\n\n"
+            "Mặc định, biểu đồ hiển thị số báo cáo duy nhất có từng triệu chứng trong toàn bộ dữ liệu. "
+            "Có thể bật `SPLIT_BY_MANUFACTURER` để xem các phần theo Pfizer-BioNTech, Moderna và Janssen.\n\n"
+            "Lưu ý: một báo cáo có thể liệt kê nhiều hãng; khi chia theo hãng, báo cáo đó có thể xuất hiện ở nhiều phần. "
+            "Vì vậy tổng các phần hãng có thể lớn hơn số báo cáo duy nhất toàn bộ. Đây là số báo cáo VAERS, không phải tỷ lệ nguy cơ sau tiêm.",
+        )
+        notebook["cells"][3] = make_cell(
+            "code",
+            "# False: tần suất tổng. True: chia cột theo 3 hãng được chọn.\n"
+            "SPLIT_BY_MANUFACTURER = False\n\n"
+            "from analysis.eda_workflows import run_a1\n"
+            "from IPython.display import Image\n"
+            "results = run_a1(split_by_manufacturer=SPLIT_BY_MANUFACTURER)\n"
+            "for result_name, result_frame in results.items():\n"
+            "    print(result_name)\n"
+            "    display(result_frame)\n"
+            "plot_name = (\"01_frequency_by_manufacturer.png\" if SPLIT_BY_MANUFACTURER "
+            "else \"01_frequency_total.png\")\n"
+            "display(Image(filename=str(FIGURES_DIR / plot_name)))",
         )
     if filename == "09_onset_timing.ipynb":
         notebook["cells"][0] = make_cell(
@@ -297,34 +322,26 @@ for filename, title, description, workflow in WORKFLOWS:
     if filename == "12_symptom_by_group.ipynb":
         notebook["cells"][0] = make_cell(
             "markdown",
-            "# A12 — So sánh triệu chứng theo nhóm người và vaccine\n\n"
-            "Heatmap hiển thị phần trăm báo cáo trong mỗi nhóm có triệu chứng, kèm số báo cáo có triệu chứng / tổng số báo cáo của nhóm. "
-            "Bảng CSV chứa các nhóm và top triệu chứng đầy đủ; hình giới hạn mỗi trục ở 10 nhóm lớn nhất và vẫn giữ UNKNOWN nếu có.\n\n"
-            "Đây là phần trăm báo cáo VAERS, không phải tỷ lệ người tiêm mắc triệu chứng. Một báo cáo có thể thuộc nhiều nhóm sản phẩm/liều nếu ghi nhận nhiều vaccine.",
+            "# A12: Symptom percentages by one grouping variable\n\n"
+            "The heatmap shows the top 10 symptoms across one selected variable. Each cell shows the percentage of reports in that group containing the symptom and the distinct-report numerator / denominator.\n\n"
+            "These are VAERS report percentages, not risk among vaccinated people. Product, manufacturer, and dose-series groups can overlap when one report lists multiple vaccines.",
         )
         notebook["cells"][1] = make_cell(
             "markdown",
-            "## Dimensions và cách đọc\n\n"
-            "Có thể chọn hai dimension khác nhau: `product`, `manufacturer`, `dose_series`, `age_group`, `sex`, `report_year`. "
-            "Nguồn chỉ có dose series, không có số thứ tự liều tiêm riêng cho từng sản phẩm. Missing/unspecified được giữ thành UNKNOWN. "
-            "Mẫu số của mỗi ô là số report phân biệt thuộc nhóm đó; nếu nhóm theo vaccine, các nhóm có thể chồng lấp.",
+            "## Select one variable\n\n"
+            "Choose one of `product`, `manufacturer`, `dose_series`, `age_group`, `sex`, or `report_year`. The notebook defaults to the top 10 symptoms and retains UNKNOWN as a separate group when present.",
         )
         notebook["cells"][3] = make_cell(
             "code",
-            "group_by_x = 'age_group'  # product, manufacturer, dose_series, age_group, sex, report_year\n"
-            "group_by_y = 'sex'\n"
-            "selected_symptom = None  # None: top 10 CSV and top 5 panels; or exact symptom name\n"
+            "group_by = 'age_group'  # product, manufacturer, dose_series, age_group, sex, report_year\n"
             "top_n = 10\n\n"
             "from analysis.eda_workflows import run_a12\n"
-            "results = run_a12(\n"
-            "    group_by_x=group_by_x,\n"
-            "    group_by_y=group_by_y,\n"
-            "    selected_symptom=selected_symptom,\n"
-            "    top_n=top_n,\n"
-            ")\n"
+            "results = run_a12(group_by=group_by, top_n=top_n)\n"
             "for result_name, result_frame in results.items():\n"
             "    print(result_name)\n"
-            "    display(result_frame)",
+            "    display(result_frame)\n"
+            "from IPython.display import Image\n"
+            "display(Image(filename=str(FIGURES_DIR / '12_symptom_percentage_by_group.png')))"
         )
     (NOTEBOOK_DIR / layer / filename).write_text(
         json.dumps(notebook, ensure_ascii=False, indent=1) + "\n",

@@ -76,20 +76,19 @@ Quy trình nhóm dùng:
    không phải vào trang CDC. Các bước dưới chỉ dành cho người tải tay lần đầu.
 1. **Một người tải tay một lần**, chọn file năm cần, nhập mã xác thực.
 2. Đặt file ZIP vào `data/landing/vaers/<ngày>/2021VAERSData.zip` (thư mục `data/` không commit).
-3. `make landing-register SOURCE=vaers` ghi tên file, kích thước, **sha256** và ngày tải vào
-   [sources_landing.md](sources_landing.md) — đây là sổ đăng ký của cả nhóm.
+3. `make landing-register SOURCE=vaers VAERS_SNAPSHOT_AS_OF=YYYY-MM-DD` ghi tên file,
+   kích thước, **sha256** và ngày tải vào [sources_landing.md](sources_landing.md), đồng thời
+   thêm ZIP VAERS vào `ingestion/sources/vaers_landing.json`. Giá trị `VAERS_SNAPSHOT_AS_OF`
+   là ngày cập nhật dữ liệu theo nguồn, không phải ngày tải.
 4. `make landing-upload SOURCE=vaers` đẩy file lên GitHub Release để 6 người còn lại chỉ cần
    `make landing-fetch`, không ai phải đụng CAPTCHA của CDC nữa.
-5. (Tùy chọn) `python -m ingestion.inspect_vaers <đường-dẫn-ZIP>` kiểm CRC, header và sha256 của
-   ZIP trước khi đăng ký. Lệnh chỉ in kết quả, không ghi file nào.
-6. Chạy riêng từng connector: `make ingest SOURCE=vaers_data`, `SOURCE=vaers_symptoms`,
-   `SOURCE=vaers_vax`. Mỗi connector tự kiểm sha256 trước khi đọc CSV. Cách chạy không cần make
-   và cách xem trước dữ liệu: [vaers_ingestion.md](vaers_ingestion.md).
+5. `make landing-fetch SOURCE=vaers` lấy các ZIP đã đăng ký, hoặc upload file mới lên Release.
+6. Nạp snapshot cụ thể: `make ingest SOURCE=vaers VAERS_YEAR=2026 VAERS_SNAPSHOT_AS_OF=YYYY-MM-DD`.
+   Cả ba connector tự kiểm sha256 trước khi đọc CSV. Hướng dẫn chi tiết:
+   [vaers_ingestion.md](vaers_ingestion.md).
 
-> **Chỉ có một sổ đăng ký:** [sources_landing.md](sources_landing.md). `make landing-verify`
-> và ba connector `vaers_*` cùng đọc sha256 từ đó (encoding `cp1252` là hằng số trong
-> `ingestion/sources/vaers.py`). Sửa sổ thì cả hai nơi cùng thấy.
-
+> `sources_landing.md` là nhật ký file/asset và `vaers_landing.json` là manifest chạy connector.
+> Lệnh `landing-register` cập nhật đồng thời cả hai; ngày snapshot được người nạp cung cấp rõ ràng.
 
 
 Bản ZIP là **bản gốc bất biến** của nguồn: connector lưu từng khối CSV thành trang trong `data/raw/vaers/<ngày>/<batch_id>/`, nên mock_server phát lại được và `make mock-check` vẫn khớp `_row_hash` như mọi nguồn khác.

@@ -29,7 +29,7 @@ Nhóm **không chạy lại bằng R**. Notebook Python đọc warehouse bằng 
 
 | # | Phân tích | Hình/bảng gốc | Notebook | Đầu ra hiện tại / đích analytics | Thư viện |
 |---|---|---|---|---|---|
-| A1 | Tần suất 10 triệu chứng hàng đầu theo nhà sản xuất | Table 1, Figure 1a | `frontend/01_eda_frequency.ipynb` | `v_ae_frequency_by_vaccine` | polars |
+| A1 | Tần suất 10 triệu chứng hàng đầu theo nhà sản xuất | Table 1, Figure 1a | `frontend/02_eda_frequency.ipynb` | `v_ae_frequency_by_vaccine` | polars |
 | A2 | Tần suất theo nhóm tuổi × giới tính (heatmap) | Table 2, Figure 1b | `backend/02_age_sex_heatmap.ipynb` | `v_ae_by_age_sex` | polars |
 | A3 | Kiểm định độc lập symptom profile với nhà sản xuất/năm/nhóm tuổi/giới | Chi-square, p hiệu chỉnh Bonferroni, Cramer's V | `backend/03_correlation_all_symptoms.ipynb` | Bốn bảng chéo và kết quả kiểm định trong `analysis/reports/tables/` | scipy.stats.chi2_contingency |
 | A4 | Phân cụm phân cấp triệu chứng × nhóm tuổi | Figure 2 | `backend/04_clustering.ipynb` | `v_ae_cluster` | scipy.cluster.hierarchy |
@@ -46,6 +46,8 @@ Nhóm **không chạy lại bằng R**. Notebook Python đọc warehouse bằng 
 
 **Chưa có notebook cho câu hỏi Q5 (so sánh dữ liệu thô và đã làm sạch, "7% variations" của bài báo).** Hàng A8 cũ đã được thay bằng phân bố tuổi theo triệu chứng; Q5 vẫn thuộc issue #29 và cần một notebook riêng đọc `core.fct_report_raw` so với `core.fct_report`.
 
+**Noise review preprocessing:** `frontend/00_noise_detection.ipynb` xếp hạng report bằng Hamming k-NN và rare-pattern score trên các symptom profile nhị phân. Kết quả chỉ là danh sách cần analyst xem xét; không phải nhãn xác minh, không xóa report và không thay đổi fact tables. Ngưỡng/sampling/configuration phải được lưu để so sánh lần chạy; review cần truy về batch và nguồn trước khi quyết định xử lý.
+
 A1-A12 keep COVID-19-related symptom entries eligible for analysis; a top-N workflow includes them when they rank within its selected N.
 
 ## 3. Quy tắc bắt buộc với phân tích
@@ -53,7 +55,7 @@ A1-A12 keep COVID-19-related symptom entries eligible for analysis; a top-N work
 1. **Ngưỡng ghi trước.** Support, confidence và lift của ARM phải ghi vào notebook **trước** khi chạy. Điểm khởi đầu đề xuất: `min_support = 0.01`, `min_confidence = 0.5`, giữ luật có `lift > 1`. Bài báo công bố các luật có support 0,011–0,028 và lift 3,3–18,8 nên ngưỡng này cho ra lượng luật tương đương.
 2. **Diễn giải kiểm định.** A3 kiểm định độc lập tổng thể giữa hồ sơ triệu chứng tạo từ top 10 triệu chứng với nhà sản xuất, năm, nhóm tuổi và giới. UNKNOWN age/gender bị loại ở hai kiểm định tương ứng. Hồ sơ xuất hiện dưới 5 báo cáo được gộp để giảm bảng thưa; xem số ô có tần suất kỳ vọng dưới 5 trước khi diễn giải Chi-square. Kết quả không đo nguy cơ và không chứng minh quan hệ nhân quả.
 3. **Mọi notebook chạy lại được từ đầu.** Đọc bằng role `analyst`, không đọc file rời, không có ô nào phụ thuộc trạng thái ô trước đó đã bị xóa. Kernel restart + run all phải ra cùng kết quả.
-4. **Kết quả dashboard có snapshot.** Trước khi một phân tích được đưa lên dashboard, model phục vụ cần lưu `run_id`/`snapshot_id`, `as_of`, phiên bản phân tích, cửa sổ thời gian, bộ lọc, metric/group key, value, denominator, batch nguồn và transform/quality run để tái tạo cùng một con số và giải thích delta.
+4. **Kết quả dashboard có snapshot.** Trước khi một phân tích được đưa lên dashboard, model phục vụ cần lưu `run_id`/`snapshot_id`, `as_of`, phiên bản phân tích, cửa sổ thời gian, bộ lọc, metric/group key, value, denominator, batch nguồn và transform/quality run để tái tạo cùng một con số, phép đo distribution-shift, threshold áp dụng và các bản ghi liên quan.
 5. **Không kết luận nhân quả.** Dùng "được báo cáo nhiều hơn", không dùng "gây ra". Người duyệt (Analysis Lead) chặn PR vi phạm.
 
 ## 4. Đối chiếu với bài báo
