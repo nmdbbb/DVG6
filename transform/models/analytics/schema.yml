@@ -17,3 +17,193 @@ models:
         description: Tổng độ đo.
       - name: avg_measure
         description: Trung bình độ đo trên các sự kiện có giá trị.
+
+  - name: v_ae_frequency_by_vaccine
+    description: >
+      Tần suất và tỷ lệ phần trăm của 20 triệu chứng phổ biến nhất theo 3 nhà sản xuất vắc xin COVID-19
+      chuẩn (PFIZER-BIONTECH, MODERNA, JANSSEN) trên tập báo cáo đã khử trùng lặp (phục vụ câu hỏi Q1, trang Explore).
+      Grain: một dòng cho mỗi cặp (symptom_key, vax_manu).
+    columns:
+      - name: symptom_key
+        description: Khóa thay thế của triệu chứng từ dim_symptom.
+        data_tests:
+          - not_null
+      - name: symptom_name
+        description: Thuật ngữ triệu chứng MedDRA đã chuẩn hóa.
+      - name: symptom_rank
+        description: Thứ hạng phổ biến toàn cục của triệu chứng trên toàn tập fct_report (1..20).
+      - name: symptom_total_reports
+        description: Tổng số báo cáo đã khử trùng lặp có ghi nhận triệu chứng này (trên mọi hãng).
+      - name: vax_manu
+        description: Nhà sản xuất vắc xin chuẩn hóa (PFIZER-BIONTECH, MODERNA, JANSSEN).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["PFIZER-BIONTECH", "MODERNA", "JANSSEN"]
+      - name: report_count
+        description: Số báo cáo duy nhất thuộc hãng vax_manu có ghi nhận triệu chứng này.
+      - name: manufacturer_total_reports
+        description: Mẫu số — tổng số báo cáo duy nhất có tiêm vắc xin của hãng vax_manu.
+      - name: pct_of_manufacturer_reports
+        description: Tỷ lệ phần trăm (%) báo cáo của hãng có ghi nhận triệu chứng (100 * report_count / manufacturer_total_reports).
+        data_tests:
+          - not_null
+
+  - name: v_ae_by_age_sex
+    description: >
+      Tần suất và tỷ lệ phần trăm của 20 triệu chứng phổ biến nhất theo nhóm tuổi và giới tính
+      trên tập báo cáo đã khử trùng lặp (phục vụ câu hỏi Q2, heatmap trên trang Explore và Analysis).
+      Grain: một dòng cho mỗi bộ (age_group_key, sex_key, symptom_key).
+    columns:
+      - name: age_group_key
+        description: Khóa thay thế nhóm tuổi (-1 cho UNKNOWN).
+        data_tests:
+          - not_null
+      - name: age_group_label
+        description: Nhãn nhóm tuổi (5-11, 12-15, 16-18, 19-30, 31-50, 51-65, 66+, UNKNOWN).
+      - name: age_sort_order
+        description: Thứ tự sắp xếp hiển thị của nhóm tuổi.
+      - name: sex_key
+        description: Khóa thay thế giới tính (1 = F, 2 = M, -1 = U).
+        data_tests:
+          - not_null
+      - name: sex_code
+        description: Mã giới tính (F, M, U).
+      - name: sex_label
+        description: Nhãn hiển thị giới tính (Female, Male, UNKNOWN).
+      - name: is_known_demographics
+        description: Cờ boolean cho biết cả nhóm tuổi và giới tính đều đã biết (khác -1); lọc true khi vẽ heatmap A2 chuẩn bài báo.
+      - name: symptom_key
+        description: Khóa thay thế triệu chứng.
+        data_tests:
+          - not_null
+      - name: symptom_name
+        description: Thuật ngữ triệu chứng MedDRA đã chuẩn hóa.
+      - name: symptom_rank
+        description: Thứ hạng phổ biến toàn cục của triệu chứng (1..20).
+      - name: report_count
+        description: Số báo cáo duy nhất thuộc nhóm (age_group, sex) có ghi nhận triệu chứng.
+      - name: group_total_reports
+        description: Mẫu số — tổng số báo cáo duy nhất thuộc nhóm (age_group, sex).
+      - name: pct_of_group_reports
+        description: Tỷ lệ phần trăm (%) báo cáo trong nhóm (age_group, sex) có triệu chứng này.
+
+  - name: v_ae_by_allergen
+    description: >
+      Liên kết đồng xuất hiện giữa các chất gây dị ứng đã chuẩn hóa qua từ điển openFDA (exact hoặc fuzzy,
+      loại UNMAPPED) và triệu chứng có ít nhất 50 báo cáo chung (phục vụ câu hỏi Q3 và đồ thị hai phía A7 trên trang Analysis).
+      Grain: một dòng cho mỗi cặp (allergen_key, symptom_key) có report_count >= 50.
+    columns:
+      - name: allergen_key
+        description: Khóa thay thế chất gây dị ứng từ dim_allergen.
+        data_tests:
+          - not_null
+      - name: allergen_name
+        description: Tên hoạt chất/chất gây dị ứng chuẩn hóa (canonical_name).
+      - name: allergen_label
+        description: Nhãn hiển thị chất gây dị ứng.
+      - name: symptom_key
+        description: Khóa thay thế triệu chứng từ dim_symptom.
+        data_tests:
+          - not_null
+      - name: symptom_name
+        description: Thuật ngữ triệu chứng MedDRA đã chuẩn hóa.
+      - name: symptom_rank
+        description: Thứ hạng phổ biến toàn cục của triệu chứng trên toàn tập fct_report.
+      - name: report_count
+        description: Số báo cáo duy nhất đồng xuất hiện chất gây dị ứng và triệu chứng (>= 50).
+        data_tests:
+          - not_null
+      - name: exact_report_count
+        description: Số báo cáo trong report_count khớp từ điển dị ứng theo phương thức exact.
+      - name: fuzzy_report_count
+        description: Số báo cáo trong report_count khớp từ điển dị ứng theo phương thức fuzzy (sửa sai chính tả).
+      - name: allergen_total_reports
+        description: Mẫu số — tổng số báo cáo duy nhất có ghi nhận chất gây dị ứng này.
+      - name: pct_of_allergen_reports
+        description: Tỷ lệ phần trăm (%) báo cáo có triệu chứng trong tập báo cáo mang chất gây dị ứng đó.
+
+  - name: v_ae_cooccurrence
+    description: >
+      Ma trận đồng xuất hiện từng đôi giữa top 20 triệu chứng phổ biến nhất kèm chỉ số support,
+      xác suất có điều kiện hai chiều và lift (phục vụ câu hỏi Q4 và heatmap A11 trên trang Analysis).
+      Grain: một dòng cho mỗi cặp có thứ tự (symptom_a_key, symptom_b_key) với symptom_a_rank < symptom_b_rank.
+    columns:
+      - name: symptom_a_key
+        description: Khóa thay thế của triệu chứng thứ nhất trong cặp (có thứ hạng cao hơn).
+        data_tests:
+          - not_null
+      - name: symptom_a
+        description: Tên triệu chứng thứ nhất.
+      - name: symptom_a_rank
+        description: Thứ hạng phổ biến toàn cục của triệu chứng thứ nhất.
+      - name: symptom_b_key
+        description: Khóa thay thế của triệu chứng thứ hai trong cặp.
+        data_tests:
+          - not_null
+      - name: symptom_b
+        description: Tên triệu chứng thứ hai.
+      - name: symptom_b_rank
+        description: Thứ hạng phổ biến toàn cục của triệu chứng thứ hai.
+      - name: co_reports
+        description: Số báo cáo duy nhất chứa đồng thời cả hai triệu chứng A và B.
+      - name: reports_with_a
+        description: Tổng số báo cáo duy nhất chứa triệu chứng A.
+      - name: reports_with_b
+        description: Tổng số báo cáo duy nhất chứa triệu chứng B.
+      - name: total_reports
+        description: Mẫu số chung — tổng số báo cáo trong fct_report.
+      - name: support
+        description: Tỷ lệ báo cáo chứa cả A và B trên tổng số báo cáo (co_reports / total_reports).
+      - name: p_b_given_a
+        description: Xác suất có điều kiện P(B|A) = co_reports / reports_with_a (confidence chiều A -> B).
+      - name: p_a_given_b
+        description: Xác suất có điều kiện P(A|B) = co_reports / reports_with_b (confidence chiều B -> A).
+      - name: lift
+        description: Hệ số nâng lift = support(A,B) / (support(A) * support(B)); > 1 cho thấy đồng xuất hiện cao hơn độc lập ngẫu nhiên.
+        data_tests:
+          - not_null
+
+  - name: v_cleaning_impact
+    description: >
+      Đối chiếu tần suất, tỷ lệ phần trăm và thứ hạng triệu chứng giữa tập chưa khử trùng lặp (fct_report_raw)
+      và tập đã khử trùng lặp (fct_report) theo quy tắc rule_version = 1 (phục vụ câu hỏi Q5 trên trang Analysis và Pipeline health).
+      Grain: một dòng cho mỗi symptom_key thuộc nhóm top 20 triệu chứng trước hoặc sau khi khử trùng lặp.
+    columns:
+      - name: symptom_key
+        description: Khóa thay thế triệu chứng từ dim_symptom.
+        data_tests:
+          - unique
+          - not_null
+      - name: symptom_name
+        description: Thuật ngữ triệu chứng MedDRA đã chuẩn hóa.
+        data_tests:
+          - unique
+          - not_null
+      - name: raw_report_count
+        description: Số báo cáo có triệu chứng trên tập trước khử trùng lặp (fct_report_raw).
+      - name: clean_report_count
+        description: Số báo cáo có triệu chứng trên tập sau khử trùng lặp (fct_report).
+      - name: removed_duplicate_reports
+        description: Số báo cáo trùng lặp mang triệu chứng này đã bị loại bỏ (raw_report_count - clean_report_count).
+      - name: raw_total_reports
+        description: Mẫu số tập thô — tổng số báo cáo trong fct_report_raw.
+      - name: clean_total_reports
+        description: Mẫu số tập sạch — tổng số báo cáo trong fct_report.
+      - name: raw_pct_of_reports
+        description: Tỷ lệ phần trăm (%) báo cáo có triệu chứng trên tập chưa khử trùng lặp.
+      - name: clean_pct_of_reports
+        description: Tỷ lệ phần trăm (%) báo cáo có triệu chứng trên tập đã khử trùng lặp.
+      - name: pct_point_diff
+        description: Chênh lệch điểm phần trăm (clean_pct_of_reports - raw_pct_of_reports).
+      - name: relative_pct_change
+        description: Độ lệch tương đối (%) của tỷ lệ báo cáo sau khi làm sạch so với trước làm sạch (đối chiếu mốc ~7% của Flora et al. 2022).
+      - name: duplicate_rate_within_symptom_pct
+        description: Tỷ lệ phần trăm (%) bản ghi trùng bị loại trong nội bộ các báo cáo của triệu chứng đó.
+      - name: raw_rank
+        description: Thứ hạng triệu chứng trên tập chưa khử trùng lặp.
+      - name: clean_rank
+        description: Thứ hạng triệu chứng trên tập đã khử trùng lặp.
+      - name: rank_shift
+        description: Độ dịch chuyển thứ hạng sau làm sạch (raw_rank - clean_rank; dương là tăng hạng).
