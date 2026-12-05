@@ -7,6 +7,7 @@ export type Feature = 'technicalNames' | 'modelMonitoring' | 'adminTools';
 export interface RouteDef {
   path: string;
   label: string;
+  icon?: string;
 }
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -22,16 +23,15 @@ export const ROLE_ROUTES: Record<Role, RouteDef[]> = {
     { path: '/chat', label: 'Trợ lý' },
   ],
   admin: [
-    { path: '/admin', label: 'Trung tâm vận hành' },
-    { path: '/overview', label: 'Tổng quan warehouse' },
-    { path: '/pipeline', label: 'Sức khỏe pipeline' },
-    { path: '/catalog', label: 'Catalog' },
-    { path: '/explore', label: 'Khám phá' },
-    { path: '/analysis', label: 'Phân tích & mô hình' },
-    { path: '/doctor', label: 'Xem như bác sĩ' },
-    { path: '/chat', label: 'Trợ lý' },
+    { path: '/overview', label: 'Tổng quan', icon: '▦' },
+    { path: '/data-ingestion', label: 'Nạp dữ liệu', icon: '⇩' },
+    { path: '/data-processing', label: 'Xử lý dữ liệu', icon: '▤' },
+    { path: '/catalog', label: 'Danh mục dữ liệu', icon: '◫' },
+    { path: '/data-publishing', label: 'Công bố dữ liệu', icon: '⇧' },
   ],
 };
+
+const ADMIN_EXTRA_ACCESS = new Set(['/admin', '/pipeline', '/explore', '/analysis', '/doctor', '/chat']);
 
 // Bác sĩ thấy bản đơn giản: cùng dữ liệu, ẩn tên bảng/view/batch và thuật ngữ kỹ thuật.
 const FEATURES: Record<Role, ReadonlySet<Feature>> = {
@@ -44,7 +44,7 @@ export function homeFor(role: Role): string {
 }
 
 export function canAccess(role: Role, path: string): boolean {
-  return ROLE_ROUTES[role].some((r) => r.path === path);
+  return ROLE_ROUTES[role].some((r) => r.path === path) || (role === 'admin' && ADMIN_EXTRA_ACCESS.has(path));
 }
 
 export function can(role: Role | undefined, feature: Feature): boolean {

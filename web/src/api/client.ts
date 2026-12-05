@@ -102,6 +102,21 @@ export async function apiGet<P extends GetPath>(path: P, req: Request<P> = {}): 
   return res.json() as Promise<ApiResponse<P>>;
 }
 
+/** Temporary typed bridge for endpoints until `schema.d.ts` is regenerated from the running API. */
+export async function apiGetJson<T>(path: string): Promise<T> {
+  const res = await send(`${BASE}${path}`);
+  return res.json() as Promise<T>;
+}
+
+export async function apiPostJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await send(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return res.json() as Promise<T>;
+}
+
 export type PostPath = {
   [P in keyof paths]: paths[P] extends { post: unknown } ? P : never;
 }[keyof paths];

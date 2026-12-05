@@ -10,6 +10,9 @@ import { Analysis } from './pages/Analysis';
 import { Catalog } from './pages/Catalog';
 import { Chat } from './pages/Chat';
 import { Doctor } from './pages/Doctor';
+import { DataIngestion } from './pages/DataIngestion';
+import { DataProcessing } from './pages/DataProcessing';
+import { DataPublishing } from './pages/DataPublishing';
 import { Explore } from './pages/Explore';
 import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
@@ -33,8 +36,11 @@ const PAGES: Record<string, ReactNode> = {
     </ErrorBoundary>
   ),
   '/overview': <Overview />,
+  '/data-ingestion': <DataIngestion />,
+  '/data-processing': <DataProcessing />,
   '/pipeline': <Pipeline />,
   '/catalog': <Catalog />,
+  '/data-publishing': <DataPublishing />,
   // Ranh giới lỗi cấp trang: lỗi ngoài các card vẫn không làm trắng cả ứng dụng (menu còn dùng được).
   '/explore': (
     <ErrorBoundary title="Khám phá báo cáo VAERS">
@@ -53,14 +59,16 @@ function Shell() {
   if (!session) return <Navigate to="/login" replace />;
   return (
     <div className="shell">
-      <nav className="side">
+      <nav className={`side${session.role === 'admin' ? ' side-admin' : ''}`}>
         <div className="brand">
-          QTDL<span>warehouse</span>
+          {session.role === 'admin' ? 'Cổng quản trị dữ liệu VAERS' : <>QTDL<span>warehouse</span></>}
         </div>
-        <div className="role-badge">Vai trò: {ROLE_LABEL[session.role]}</div>
+        {session.role === 'admin' && <div className="side-subtitle">Không gian làm việc quản trị dữ liệu</div>}
+        {session.role !== 'admin' && <div className="role-badge">Vai trò: {ROLE_LABEL[session.role]}</div>}
         <div className="who">{session.displayName}</div>
         {ROLE_ROUTES[session.role].map((n) => (
           <NavLink key={n.path} to={n.path} className={({ isActive }) => (isActive ? 'active' : undefined)}>
+            {n.icon && <span className="side-icon" aria-hidden="true">{n.icon}</span>}
             {n.label}
           </NavLink>
         ))}

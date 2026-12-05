@@ -30,6 +30,9 @@ và source lineage ngay dưới kết quả delta/shift. Bộ này mặc định
 để chạy không cần database. Threshold chỉ minh họa và chưa được hiệu chỉnh cho production. Xem README trong thư mục prototype để biết phép đo và
 mẫu số tương ứng của từng EDA.
 
+Đặc tả triển khai web cho period comparison, biểu đồ, distribution-shift warning và report/source lineage nằm tại
+[`docs/eda_web_frontend_spec.md`](../docs/eda_web_frontend_spec.md). Đặc tả phân rõ biểu đồ quan sát thay đổi với statistic dùng để phát warning, và ghi rõ giới hạn lineage hiện tại.
+
 Các workflow top-N giữ quy tắc chọn top-N đã ghi trong notebook; triệu chứng COVID-19
 được giữ trong tập ứng viên và xuất hiện nếu đạt thứ hạng. A0 không chọn danh sách triệu chứng.
 

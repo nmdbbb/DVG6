@@ -12,7 +12,10 @@ interface Props {
   height?: number;
   /** Rộng tối thiểu (px): hẹp hơn thì khung cuộn ngang (heatmap trên màn hình nhỏ). */
   minWidth?: number;
+  /** Canvas phù hợp hơn với scatter dày; SVG vẫn là mặc định cho các biểu đồ khác. */
+  renderer?: 'svg' | 'canvas';
   ariaLabel: string;
+  onPointClick?: (data: unknown) => void;
 }
 
 /** Option nền áp cho mọi biểu đồ (aria, font, tooltip theo token) rồi gộp option của từng card. */
@@ -29,22 +32,25 @@ export function withBase(t: Tokens, option: Props['option']): echarts.EChartsCor
   };
 }
 
-export function Chart({ option, height = 280, minWidth, ariaLabel }: Props) {
+export function Chart({ option, height = 280, minWidth, renderer = 'svg', ariaLabel, onPointClick }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts>();
   const { resolved: scheme } = useTheme();
   const [failure, setFailure] = useState<Error>();
+  const onPointClickRef = useRef(onPointClick);
+  onPointClickRef.current = onPointClick;
 
   useEffect(() => {
     if (!ref.current) return;
-    chart.current = echarts.init(ref.current, undefined, { renderer: 'svg' });
+    chart.current = echarts.init(ref.current, undefined, { renderer });
+    chart.current.on('click', (event) => onPointClickRef.current?.(event.data));
     const ro = new ResizeObserver(() => chart.current?.resize());
     ro.observe(ref.current);
     return () => {
       ro.disconnect();
       chart.current?.dispose();
     };
-  }, []);
+  }, [renderer]);
 
   useEffect(() => {
     try {

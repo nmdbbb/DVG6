@@ -3,11 +3,11 @@ type Kind = 'pass' | 'warning' | 'error' | 'running' | 'success' | 'failed';
 
 const LOOK: Record<Kind, { icon: string; label: string; tone: string }> = {
   pass: { icon: '✓', label: 'Đạt', tone: 'good' },
-  success: { icon: '✓', label: 'success', tone: 'good' },
+  success: { icon: '✓', label: 'Thành công', tone: 'good' },
   warning: { icon: '!', label: 'Cảnh báo', tone: 'warning' },
   error: { icon: '✕', label: 'Lỗi', tone: 'critical' },
-  failed: { icon: '✕', label: 'failed', tone: 'critical' },
-  running: { icon: '…', label: 'running', tone: 'neutral' },
+  failed: { icon: '✕', label: 'Thất bại', tone: 'critical' },
+  running: { icon: '…', label: 'Đang chạy', tone: 'neutral' },
 };
 
 export function QualityBadge({ kind }: { kind: Kind }) {

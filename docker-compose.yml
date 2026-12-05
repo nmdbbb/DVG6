@@ -86,6 +86,8 @@ services:
     command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir api
     environment:
       <<: *db-env
+      # Chỉ Data Publishing dùng để gửi snapshot local lên kho phục vụ bác sĩ.
+      SHARED_DATABASE_URL: ${SHARED_DATABASE_URL:-}
       # Trợ lý chat (POST /chat): chỉ truyền biến từ .env, khóa không bao giờ xuống trình duyệt.
       LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}

@@ -998,6 +998,8 @@ export interface components {
             data_type: string;
             /** Nullable */
             nullable: boolean;
+            /** Key Types */
+            key_types: string[];
             /** Comment */
             comment: string | null;
             /** Null Count */

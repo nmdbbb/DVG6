@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 
 export interface Column<T> {
   key: string;
@@ -15,6 +15,8 @@ interface Props<T> {
   rowKey: (row: T) => string;
   onRowClick?: (row: T) => void;
   selectedKey?: string;
+  /** Render an inline detail row for the selected table row. */
+  expandedRow?: (row: T) => ReactNode;
   empty?: string;
   /** Có giá trị này thì chia trang; không có thì hiện tất cả dòng. */
   pageSize?: number;
@@ -37,6 +39,7 @@ export function DataTable<T>({
   rowKey,
   onRowClick,
   selectedKey,
+  expandedRow,
   empty,
   pageSize,
   defaultSort,
@@ -93,19 +96,29 @@ export function DataTable<T>({
           {visible.map((row) => {
             const k = rowKey(row);
             return (
-              <tr
-                key={k}
-                className={[onRowClick ? 'clickable' : '', k === selectedKey ? 'selected' : ''].join(' ')}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
-                tabIndex={onRowClick ? 0 : undefined}
-                onKeyDown={onRowClick ? (e) => e.key === 'Enter' && onRowClick(row) : undefined}
-              >
-                {columns.map((c) => (
-                  <td key={c.key} className={c.numeric ? 'num' : undefined}>
-                    {c.render(row)}
-                  </td>
-                ))}
-              </tr>
+              <Fragment key={k}>
+                <tr
+                  className={[onRowClick ? 'clickable' : '', k === selectedKey ? 'selected' : ''].join(' ')}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  aria-expanded={expandedRow ? k === selectedKey : undefined}
+                  onKeyDown={onRowClick ? (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onRowClick(row);
+                    }
+                  } : undefined}
+                >
+                  {columns.map((c) => (
+                    <td key={c.key} className={c.numeric ? 'num' : undefined}>
+                      {c.render(row)}
+                    </td>
+                  ))}
+                </tr>
+                {expandedRow && k === selectedKey && (
+                  <tr className="expanded-detail-row"><td colSpan={columns.length}>{expandedRow(row)}</td></tr>
+                )}
+              </Fragment>
             );
           })}
         </tbody>

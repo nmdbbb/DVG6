@@ -34,6 +34,9 @@ grant usage, select on all sequences in schema raw, meta to etl_writer;
 -- ---------------------------------------------------------------- api_reader
 grant usage on schema analytics, meta to api_reader;
 grant select on all tables in schema analytics, meta to api_reader;
+-- Data Publishing page creates/revokes release registry entries; source/model data remains read-only.
+grant select, insert, update on meta.dataset_release to api_reader;
+grant usage, select on sequence meta.dataset_release_release_id_seq to api_reader;
 -- Bảng/view do dbt (chạy bằng etl_writer) tạo sau này cũng tự động đọc được.
 alter default privileges for role etl_writer in schema analytics grant select on tables to api_reader;
 

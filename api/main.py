@@ -11,7 +11,7 @@ from sqlalchemy import Connection, text
 
 from api import warmup
 from api.deps import get_conn
-from api.routers import admin, analysis, auth, catalog, chat, doctor, explore, meta
+from api.routers import admin, analysis, auth, catalog, chat, doctor, explore, ingestion, meta, processing, publishing
 
 
 @asynccontextmanager
@@ -32,6 +32,9 @@ app = FastAPI(
 
 app.include_router(auth.router)
 app.include_router(meta.router)
+app.include_router(ingestion.router)
+app.include_router(processing.router)
+app.include_router(publishing.router)
 app.include_router(catalog.router)
 app.include_router(explore.router)
 app.include_router(analysis.router)

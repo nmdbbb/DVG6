@@ -164,6 +164,7 @@ $$;
 
 grant usage on schema analytics, meta to api_reader;
 grant select on all tables in schema analytics, meta to api_reader;
+grant update on meta.dataset_release to api_reader;
 
 grant usage on schema core, analytics to analyst;
 grant select on all tables in schema core, analytics to analyst;

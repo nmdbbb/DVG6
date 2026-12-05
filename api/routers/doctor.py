@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import asdict, replace
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import Connection, text
 
 from api.cache import cached
@@ -29,8 +29,25 @@ from api.services.query import (
     where_sql,
 )
 
+def require_active_dataset_release(conn: Connection = Depends(get_conn)) -> None:
+    """Once release tracking starts, prevent the doctor page from serving a withdrawn dataset."""
+    row = conn.execute(
+        text(
+            """
+            select count(*) as releases,
+                   count(*) filter (where status = 'published') as active
+            from meta.dataset_release
+            """
+        )
+    ).mappings().one()
+    if row["releases"] and not row["active"]:
+        raise HTTPException(503, "Hiện không có phiên bản dữ liệu đang được phát hành cho bác sĩ.")
+
+
 router = APIRouter(
-    prefix="/doctor", tags=["doctor"], dependencies=[Depends(require_role("doctor", "admin"))]
+    prefix="/doctor",
+    tags=["doctor"],
+    dependencies=[Depends(require_role("doctor", "admin")), Depends(require_active_dataset_release)],
 )
 
 SMALL_SAMPLE_N = 20
