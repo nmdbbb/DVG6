@@ -82,8 +82,8 @@ function OutcomeTotals() {
   if (current.error) return <p role="alert" className="error">{current.error}</p>;
   if (current.loading || !q || !now) return <p role="status">Đang tải kết cục…</p>;
   return <section className="card surveillance-section">
-    <h2>Kết cục của toàn nhóm đang lọc</h2>
-    <p className="muted">Mẫu số là tổng báo cáo theo bộ lọc của từng kỳ. Một báo cáo có thể có nhiều cờ kết cục.</p>
+    <h2>Kết cục trong nhóm đã chọn</h2>
+    <p className="muted">Tỷ trọng trên số báo cáo của mỗi kỳ. Một báo cáo có thể ghi nhiều kết cục.</p>
     {!previousDates && <p className="muted">Kho chưa bao phủ đủ kỳ liền trước.</p>}
     {now.reports > 0 && <EdaBars title="Tỷ trọng kết cục của toàn nhóm trong kỳ đang xem"
       rows={OUTCOMES.map((outcome) => ({
@@ -142,8 +142,8 @@ export function SurveillanceAnalysis() {
 
   return <section aria-label="Phân tích giám sát">
     <label className="doctor-field surveillance-question">
-      <span>Câu hỏi phân tích</span>
-      <select aria-label="Câu hỏi phân tích" value={item.id} onChange={(e) => setParam('eda', e.target.value)}>
+      <span>Nội dung phân tích</span>
+      <select aria-label="Nội dung phân tích" value={item.id} onChange={(e) => setParam('eda', e.target.value)}>
         {QUESTIONS.map((group) => <optgroup key={group.label} label={group.label}>
           {group.items.map((question) => <option key={question.id} value={question.id}>{question.label}</option>)}
         </optgroup>)}

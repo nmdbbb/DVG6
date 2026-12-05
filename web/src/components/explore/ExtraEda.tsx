@@ -52,10 +52,14 @@ function Value({ row, column, index, compare }: { row: Row; column: Col; index: 
   const now = row.current?.[index], before = row.previous?.[index];
   if (!compare) return <>{metric(now, column)}</>;
   return <div className="eda-metric">
-    <span>Kỳ đang xem <strong>{metric(now, column)}</strong></span>
-    <span>Kỳ trước <strong>{metric(before, column)}</strong></span>
+    <div className="eda-two-values">
+      <span aria-label={`Kỳ đang xem ${metric(now, column)}`}>{metric(now, column)}</span>
+      <span aria-hidden="true">/</span>
+      <span aria-label={`Kỳ trước ${metric(before, column)}`}>{metric(before, column)}</span>
+    </div>
     {column.compare !== false && now != null && before != null &&
-      <span>Chênh lệch <strong>{metric(now - before, column, true)}</strong></span>}
+      <small className={`eda-delta ${now > before ? 'eda-up' : now < before ? 'eda-down' : ''}`}
+        aria-label={`Chênh lệch ${metric(now - before, column, true)}`}>{metric(now - before, column, true)}</small>}
   </div>;
 }
 
@@ -65,6 +69,7 @@ function DataTable({ table, compare }: { table: Table; compare: boolean }) {
   const rows = compare ? table.rows : table.rows.filter((r) => r.current != null && r.current_visible !== false);
   if (!rows.length) return <p>Chưa có dữ liệu đủ điều kiện cho bảng này.</p>;
   return <>
+    {compare && <p className="muted chart-copy">Mỗi ô đọc theo thứ tự <strong>kỳ đang xem / kỳ trước</strong>. Dòng dưới là chênh lệch.</p>}
     <div className="eda-table"><table>
       <thead><tr>{[...table.headers, ...table.columns.map((c) => c.label)].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
       <tbody>{rows.slice(batch * page, batch * (page + 1)).map((row) => (
@@ -278,21 +283,26 @@ export function ExtraEdaTab({ workflow, surveillance = false }: { workflow: Extr
   const dates = (range: Analysis['previous']) => range?.start && range.end ? fmtRange(range.start, range.end) : '—';
   return <div className="eda-workflow" key={JSON.stringify(q)}>
     <section aria-labelledby="eda-current">
-      <h2 id="eda-current">Phân tích kỳ đang xem</h2>
+      <h2 id="eda-current" className="eda-period-heading">Kỳ đang xem</h2>
       {(result.error || period.error) && <p className="error" role="alert">{result.error || period.error}</p>}
       {!data && !noData && !result.error && !period.error && <p role="status">Đang tính dữ liệu theo kỳ…</p>}
       {data && <>
-        <p className="muted">{dates(data.current)} · {fmtInt(data.current_reports)} báo cáo theo bộ lọc</p>
-        {data.notes?.map((n) => <p className="muted" key={n}>{n}</p>)}
-        {!!data.features?.length && <details className="eda-details"><summary>{data.features.length} triệu chứng dùng để phân tích</summary>
-          <p>{data.features.map(symptomLabel).join(', ')}</p></details>}
-        {data.current_reports ? <Results workflow={workflow} data={data} compare={false} surveillance={surveillance} /> : <p>Kỳ đang xem không có báo cáo theo bộ lọc.</p>}
+        <p className="muted chart-copy">{fmtInt(data.current_reports)} báo cáo trong phạm vi đã chọn</p>
+        {data.current_reports ? <Results workflow={workflow} data={data} compare={false} surveillance={surveillance} /> : <p>Kỳ đang xem không có báo cáo theo bộ lọc này.</p>}
+        {(!!data.notes?.length || !!data.features?.length) && <details className="eda-details eda-method">
+          <summary>Cách tính</summary>
+          {data.notes?.map((n) => <p className="muted" key={n}>{n}</p>)}
+          {!!data.features?.length && <p>{data.features.length} triệu chứng · {data.features.map(symptomLabel).join(', ')}</p>}
+        </details>}
       </>}
     </section>
     <section aria-labelledby="eda-previous">
-      <h2 id="eda-previous">So sánh với kỳ liền trước</h2>
+      <h2 id="eda-previous" className="eda-period-heading">So với kỳ trước</h2>
       {data && (data.previous ? <>
-        <p className="muted">{dates(data.current)} ({fmtInt(data.current_reports)} báo cáo) · Kỳ đối chiếu {dates(data.previous)} ({fmtInt(data.previous_reports)} báo cáo)</p>
+        <dl className="eda-periods">
+          <div><dt>Kỳ đang xem</dt><dd>{dates(data.current)} <small>{fmtInt(data.current_reports)} báo cáo</small></dd></div>
+          <div><dt>Kỳ trước</dt><dd>{dates(data.previous)} <small>{fmtInt(data.previous_reports)} báo cáo</small></dd></div>
+        </dl>
         {data.current_reports && data.previous_reports ? <Results workflow={workflow} data={data} compare surveillance={surveillance} /> :
           <p>Ít nhất một kỳ không có báo cáo theo bộ lọc này.</p>}
       </> : <p className="card eda-card">Kho chưa bao phủ đủ kỳ liền trước để so sánh khoảng ngày này.</p>)}

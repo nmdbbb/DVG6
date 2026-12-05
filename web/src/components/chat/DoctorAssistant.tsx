@@ -44,13 +44,13 @@ export function DoctorAssistant({ embedded = false }: { embedded?: boolean }) {
         {MODES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
       </select>
       <div className="assistant-pane" hidden={mode !== 'lookup'}>
-        <p className="muted">Mở thống kê VAERS của một triệu chứng thường gặp.</p>
+        <p className="muted">Biến cố thường tra</p>
         <ul className="assistant-links">
           {SYMPTOMS.map((symptom) => (
             <li key={symptom}><Link className="btn-ghost" to={symptomLink(symptom)}>{symptomLabel(symptom)}</Link></li>
           ))}
         </ul>
-        <Link className="assistant-explore" to={{ pathname: '/doctor', search: exploreParams.toString() }}>Khám phá theo nhóm</Link>
+        <Link className="assistant-explore" to={{ pathname: '/doctor', search: exploreParams.toString() }}>Phân tích theo nhóm</Link>
       </div>
       <div className="assistant-pane assistant-chat-pane" hidden={mode !== 'chat'}>
         <small className="muted">Nêu phạm vi cần tra trong câu hỏi. Bộ lọc trên dashboard chưa áp dụng cho hỏi đáp.</small>

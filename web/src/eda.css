@@ -40,3 +40,24 @@
 .eda-details { margin: 12px 0; }
 .eda-details summary, .eda-table summary { cursor: pointer; }
 .eda-table .vaers-report-detail { min-width: min(520px, 65vw); }
+
+.eda-period-heading { font-size: 17px; margin: 0 0 10px; }
+.eda-card h3 { font-size: 16px; line-height: 1.35; margin-bottom: 6px; }
+.eda-card .chart-copy { font-size: 13px; }
+.eda-table a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.eda-table table .eda-numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.eda-table th[scope="col"] { white-space: normal; }
+.eda-table .eda-numeric small { display: block; color: var(--text-secondary); font-size: 11px; }
+.eda-value { display: inline-grid; row-gap: 2px; white-space: nowrap; }
+.eda-value strong { font-weight: 650; }
+.eda-delta { font-weight: 650; font-variant-numeric: tabular-nums; }
+.eda-up { color: var(--accent); }
+.eda-down { color: var(--series-2); }
+.eda-two-values { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.eda-two-values span:first-child { color: var(--text-primary); font-weight: 600; }
+.eda-two-values span:nth-child(2) { color: var(--text-secondary); }
+.eda-metric { min-width: 92px; }
+.eda-metric .eda-delta.eda-up { color: var(--accent); }
+.eda-metric .eda-delta.eda-down { color: var(--series-2); }
+.eda-method { color: var(--text-secondary); font-size: 13px; }
+.eda-method summary { width: fit-content; max-width: 100%; }

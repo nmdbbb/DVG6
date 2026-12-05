@@ -205,22 +205,29 @@ export function SavedReviews({ activeOnly, onActiveChange }: {
   const reviews = result.data?.data ?? [];
   return (
     <section className="card surveillance-section">
-      <h2>Hồ sơ rà soát</h2>
-      <p className="muted">Hồ sơ của tài khoản đang đăng nhập. Mở lại phạm vi để đối chiếu với dữ liệu VAERS hiện hành.</p>
-      <label className="eda-selector">
-        <input type="checkbox" checked={activeOnly} onChange={(event) => onActiveChange(event.target.checked)} />
-        Chỉ hồ sơ đang xử lý
-      </label>
+      <div className="surveillance-section-head dossier-head">
+        <h2>Hồ sơ rà soát</h2>
+        <label className="eda-selector dossier-filter">
+          <input type="checkbox" checked={activeOnly} onChange={(event) => onActiveChange(event.target.checked)} />
+          Đang xử lý
+        </label>
+      </div>
       {result.loading ? <p role="status">Đang tải hồ sơ…</p> : result.error ? <p className="error" role="alert">{result.error}</p> : <>
         {!reviews.length && <p>{activeOnly ? 'Chưa có hồ sơ đang rà soát hoặc theo dõi tiếp.' : 'Chưa có hồ sơ trên trang này. Mở danh sách báo cáo để tạo hồ sơ.'}</p>}
         {reviews.slice(0, 20).map((r) => (
           <article key={r.id} className="saved-review">
-            <h3>{r.title}</h3>
-            <p><strong>{STATUS[r.status ?? 'new']}</strong> · {fmtInt(r.reports)} báo cáo khi lưu · {fmtAsOf(r.updated_at)}</p>
+            <div className="surveillance-section-head dossier-head">
+              <h3>{r.title}</h3><span className="dossier-status">{STATUS[r.status ?? 'new']}</span>
+            </div>
+            <p className="muted">{fmtInt(r.reports)} báo cáo khi lưu · Cập nhật {fmtAsOf(r.updated_at)}</p>
             <p className="muted">{scopeText(r.scope)}</p>
-            <p className="muted">Phiên bản bảng {r.warehouse_version}{r.warehouse_as_of ? ` · Mốc nạp ${fmtAsOf(r.warehouse_as_of)}` : ''}</p>
-            {r.signal && <p><strong>Tín hiệu khi lưu</strong> · {signalSummary(r.signal)} · Quy tắc {r.signal.rule.version}</p>}
-            <p>Mã báo cáo đã chọn: {r.report_keys?.join(', ') || 'Chưa chọn'}</p>
+            {r.signal && <p><strong>Tín hiệu lúc lưu</strong> · {signalSummary(r.signal)}</p>}
+            <details className="eda-details eda-method">
+              <summary>Mã báo cáo và mốc dữ liệu</summary>
+              <p>{r.report_keys?.join(', ') || 'Chưa chọn mã báo cáo.'}</p>
+              <p className="muted">Phiên bản kho {r.warehouse_version}{r.warehouse_as_of ? ` · Mốc nạp ${fmtAsOf(r.warehouse_as_of)}` : ''}</p>
+              {r.signal && <p className="muted">Quy tắc {r.signal.rule.version}</p>}
+            </details>
             {r.note && <p className="review-note">{r.note}</p>}
             {r.evidence && <SavedEvidence evidence={r.evidence} />}
             <div className="surveillance-tabs">

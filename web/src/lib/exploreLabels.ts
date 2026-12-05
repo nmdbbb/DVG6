@@ -42,9 +42,19 @@ const STATES: Record<string, string> = {
   GU: 'Guam', MP: 'Northern Mariana Islands', PR: 'Puerto Rico', VI: 'U.S. Virgin Islands',
 };
 
+const productNames: Record<string, string> = {
+  JANSSEN: 'Janssen', MODERNA: 'Moderna', 'PFIZER-BIONTECH': 'Pfizer-BioNTech',
+  UNKNOWN: 'COVID-19 · Không rõ sản phẩm',
+};
+
 export function valueLabel(dim: string, value: string): string {
+  if (value === '(Other)') return 'Nhóm khác';
   if (value === 'UNKNOWN') return 'Không rõ (UNKNOWN)';
   if (value === 'UNKNOWN / UNSPECIFIED') return 'Không rõ / không xác định';
+  if (dim === 'product') {
+    const covid19 = /^COVID19 \(COVID19 \(([^()]+)\)\)$/i.exec(value)?.[1];
+    if (covid19) return productNames[covid19.toUpperCase()] ?? `COVID-19 · ${covid19}`;
+  }
   if (dim === 'state_code' && STATES[value]) return `${value} · ${STATES[value]}`;
   if (dim === 'sex') return SEX[value] ?? value;
   if (dim === 'dose_series' && /^\d+$/.test(value)) return `Mũi ${value}`;
@@ -82,7 +92,7 @@ export function describeFilters(f: {
 }): string[] {
   const out: string[] = [];
   if (f.manufacturer) out.push(`Hãng ${valueLabel('manufacturer', f.manufacturer)}`);
-  if (f.product) out.push(`Sản phẩm ${f.product}`);
+  if (f.product) out.push(`Sản phẩm ${valueLabel('product', f.product)}`);
   if (f.age_group) out.push(`Nhóm tuổi ${valueLabel('age_group', f.age_group)}`);
   if (f.sex) out.push(`Giới tính ${valueLabel('sex', f.sex)}`);
   if (f.symptom) out.push(`Triệu chứng ${f.symptom}`);

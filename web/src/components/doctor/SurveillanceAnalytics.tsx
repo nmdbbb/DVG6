@@ -172,14 +172,14 @@ export function IndicatorCards({ query, signalsLink, reviewsLink }: {
   const result = useApi(() => apiGet('/surveillance/review-indicators', { query }), JSON.stringify(query));
   const data = result.data?.data;
   const linkValue = (n: number | null | undefined, to: ReturnType<ReportLink>): ReactNode =>
-    n == null ? '—' : <Link to={to}>{fmtInt(n)}</Link>;
+    n == null ? undefined : <Link to={to}>{fmtInt(n)}</Link>;
 
   return <>
-    <StatCard label="Tín hiệu mới trong phạm vi" value={linkValue(data?.new, signalsLink)}
-      hint={data?.marked == null ? 'Cần đủ cả hai kỳ để sàng lọc'
-        : `${fmtInt(data.marked)} mục đạt ngưỡng · ${query.recv_from || query.recv_to ? 'theo kỳ đã chọn' : '28 ngày cuối dữ liệu'}`}
+    <StatCard label="Tín hiệu mới" value={linkValue(data?.new, signalsLink)}
+      hint={result.loading ? undefined : data?.marked == null ? 'Thiếu dữ liệu đối chiếu'
+        : (query.recv_from || query.recv_to ? 'Theo kỳ đã chọn' : '28 ngày cuối dữ liệu')}
       loading={result.loading} error={result.error} />
     <StatCard label="Hồ sơ đang xử lý" value={linkValue(data?.active, reviewsLink)}
-      hint="Đang rà soát hoặc theo dõi tiếp của tài khoản" loading={result.loading} error={result.error} />
+      hint="Đang rà soát hoặc theo dõi" loading={result.loading} error={result.error} />
   </>;
 }

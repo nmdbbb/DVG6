@@ -38,12 +38,17 @@ export const SYMPTOM_VI: Record<string, string> = {
   'Chest pain': 'Đau ngực',
   Lymphadenopathy: 'Nổi hạch',
   Cough: 'Ho',
+  Underdose: 'Thiếu liều',
 };
 
 /** Tên hiển thị: MedDRA tiếng Anh, kèm nhãn tiếng Việt nếu có. */
 export function symptomLabel(name: string): string {
   const vi = SYMPTOM_VI[name];
   return vi ? `${name} — ${vi}` : name;
+}
+
+export function symptomDisplayName(name: string): string {
+  return SYMPTOM_VI[name] ?? name;
 }
 
 const fold = (s: string) =>

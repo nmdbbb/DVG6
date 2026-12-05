@@ -7,7 +7,7 @@ type Bar = { label: string; value: number; axisLabel?: string; detail?: string }
 type Unit = 'count' | 'percentage' | 'score';
 
 /** Số liệu của kỳ đang xem. Bảng đi kèm giữ giá trị và mẫu số đầy đủ. */
-export function EdaBars({ title, rows, unit, axisName, max, reference, compact = false }: {
+export function EdaBars({ title, rows, unit, axisName, max, reference, compact = false, digits = 1 }: {
   title: string;
   rows: Bar[];
   unit: Unit;
@@ -15,9 +15,10 @@ export function EdaBars({ title, rows, unit, axisName, max, reference, compact =
   max?: number;
   reference?: number;
   compact?: boolean;
+  digits?: number;
 }) {
   if (!rows.length) return null;
-  const format = (value: number) => unit === 'percentage' ? fmtPctPts(value, 1) :
+  const format = (value: number) => unit === 'percentage' ? fmtPctPts(value, digits) :
     unit === 'count' ? fmtInt(value) : fmtNumber(value);
 
   return <Chart ariaLabel={title} height={Math.max(compact ? 172 : 214, rows.length * (compact ? 30 : 33) + 60)}
@@ -36,8 +37,8 @@ export function EdaBars({ title, rows, unit, axisName, max, reference, compact =
         type: 'value', min: 0, max, interval: unit === 'percentage' && max === 100 ? (compact ? 50 : 25) : undefined,
         name: axisName, nameLocation: 'middle', nameGap: 27, nameTextStyle: { color: t.muted, fontSize: 11 },
         ...axisStyle(t),
-        axisLabel: { color: t.muted, fontSize: 10, formatter: compact && unit === 'percentage' ?
-          (value: number) => `${value}%` : format, hideOverlap: true },
+        axisLabel: { color: t.muted, fontSize: 10, formatter: unit === 'percentage' ?
+          (value: number) => fmtPctPts(value, Number.isInteger(value) ? 0 : digits) : format, hideOverlap: true },
         splitNumber: compact ? 2 : 4,
       },
       yAxis: {

@@ -45,11 +45,11 @@ export function CooccurrenceCard({ surveillance = false }: { surveillance?: bool
   );
 
   return (
-    <ChartCard
-      title="Triệu chứng cùng xuất hiện trong một báo cáo"
+    <ChartCard compact={surveillance}
+      title="Triệu chứng đồng báo cáo"
       subtitle={
         d
-          ? `${metric === 'count' ? 'Số báo cáo có cả hai triệu chứng' : 'Lift = support(A và B) / (support(A) × support(B))'}. Mẫu số của support và lift = ${fmtInt(d.total_reports)} báo cáo trong kỳ và bộ lọc.`
+          ? `${metric === 'count' ? 'Số báo cáo có cả hai triệu chứng' : 'Lift = support(A và B) / (support(A) × support(B))'}. Phạm vi gồm ${fmtInt(d.total_reports)} báo cáo.`
           : 'Số báo cáo có cả hai triệu chứng.'
       }
       n={d ? `${fmtInt(d.total_reports)} báo cáo; ${fmtInt(names.length)} triệu chứng hàng đầu` : undefined}

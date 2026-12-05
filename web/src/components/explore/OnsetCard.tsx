@@ -17,7 +17,7 @@ type OnsetHist = NonNullable<OnsetData['histogram']>;
 
 const fmtDays = (v: number) => fmtNumber(Math.round(v * 10) / 10);
 
-export function OnsetCard() {
+export function OnsetCard({ surveillance = false }: { surveillance?: boolean }) {
   const ctx = useExplore();
   const { applied, params, setParam } = ctx;
   // Dropdown của card mặc định theo bộ lọc triệu chứng chung; chọn ở đây chỉ đổi riêng card này.
@@ -47,11 +47,11 @@ export function OnsetCard() {
   const sel = detailData?.selected;
   const detailLoading = !explicit && !!defaultSym && detail.loading && !detailData;
   return (
-    <ChartCard
-      title="Thời gian từ tiêm đến khởi phát"
+    <ChartCard compact={surveillance}
+      title="Thời gian khởi phát sau tiêm"
       subtitle={
         d
-          ? `Số ngày từ ngày tiêm đến ngày khởi phát, tính ở mức báo cáo (VAERS không có ngày riêng cho từng triệu chứng). 5 triệu chứng nhiều báo cáo nhất. Mẫu số: ${fmtInt(d.valid_onset_reports)} báo cáo có ngày tiêm và khởi phát hợp lệ trên ${fmtInt(d.cohort_reports)} báo cáo trong kỳ.`
+          ? `${fmtInt(d.valid_onset_reports)} / ${fmtInt(d.cohort_reports)} báo cáo có mốc ngày hợp lệ.`
           : 'Số ngày từ ngày tiêm đến ngày khởi phát, tính ở mức báo cáo.'
       }
       n={d ? `${fmtInt(d.valid_onset_reports)} báo cáo có ngày hợp lệ` : undefined}
@@ -61,7 +61,7 @@ export function OnsetCard() {
       state={state}
       controls={
         <label>
-          <span>Xem phân bố theo ngày của triệu chứng</span>
+          <span>Chọn biến cố để xem theo ngày</span>
           <Combobox
             label="Triệu chứng cho biểu đồ phân bố theo ngày"
             value={explicit}
@@ -74,7 +74,7 @@ export function OnsetCard() {
       warnings={[
         explicit && d && !sel && `Không có báo cáo nào có triệu chứng “${symptom}” kèm ngày khởi phát hợp lệ trong kỳ.`,
       ]}
-      notes={['Hộp: Q1–Q3, vạch giữa là trung vị, râu theo 1,5 lần khoảng tứ phân vị.']}
+      notes={['Tính số ngày ở cấp báo cáo. Hộp thể hiện Q1–Q3, vạch giữa là trung vị và hai râu theo 1,5 lần khoảng tứ phân vị.']}
     >
       <Chart option={boxOption} height={Math.max(220, top.length * 48 + 60)} ariaLabel="Biểu đồ hộp thời gian khởi phát của 5 triệu chứng hàng đầu" />
       {detailLoading && <p className="muted">Đang tải phân bố theo ngày…</p>}

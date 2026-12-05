@@ -20,9 +20,9 @@ import { dimensionOptions } from '../components/explore/options';
 import { useAuth } from '../lib/auth';
 import { CHAT_DISCLAIMER } from '../lib/chatLabels';
 import { FILTER_KEYS, LOCAL_KEYS, type SharedQuery, useExploreFilters } from '../lib/exploreFilters';
-import { DIM_LABEL, fmtDay, fmtRange, OUTCOME_LABEL, valueLabel } from '../lib/exploreLabels';
+import { DIM_LABEL, fmtDay, fmtPctPts, fmtRange, OUTCOME_LABEL, valueLabel } from '../lib/exploreLabels';
 import { fmtAsOf, fmtInt } from '../lib/format';
-import { searchSymptomVi, symptomLabel } from '../lib/symptom_vi';
+import { searchSymptomVi, symptomDisplayName, symptomLabel } from '../lib/symptom_vi';
 import { useApi } from '../lib/useApi';
 
 type Dashboard = components['schemas']['Surveillance'];
@@ -50,7 +50,7 @@ function dimension(name: 'manufacturer' | 'product' | 'age_group' | 'sex') {
 }
 
 const FILTERS: AnyFilterDef[] = [
-  { param: 'symptom', label: 'Biến cố', kind: 'combobox', fetchOptions: symptoms, valueLabel: symptomLabel, placeholder: 'Tìm theo tên MedDRA…' },
+  { param: 'symptom', label: 'Biến cố', kind: 'combobox', fetchOptions: symptoms, valueLabel: symptomDisplayName, placeholder: 'Tìm theo tên MedDRA…' },
   ...(['manufacturer', 'product', 'age_group', 'sex'] as const).map((name): AnyFilterDef => ({
     param: name, label: DIM_LABEL[name], kind: 'combobox', fetchOptions: dimension(name),
     valueLabel: (value) => valueLabel(name, value), placeholder: 'Tất cả',
@@ -70,13 +70,27 @@ function reportCount(n: number) {
 }
 
 function WeeklyChart({ data, link }: { data: Dashboard; link: ScopeLink }) {
-  const maximum = Math.max(1, ...data.weeks.map((w) => w.reports));
+  const peak = Math.max(1, ...data.weeks.map((w) => w.reports));
+  const power = 10 ** Math.floor(Math.log10(peak / 4));
+  const step = ([1, 2, 2.5, 5, 10].find((n) => n * power >= peak / 4) ?? 10) * power;
+  const maximum = Math.max(1, Math.ceil(peak / Math.max(1, step))) * Math.max(1, step);
+  const ticks = Array.from({ length: maximum / Math.max(1, step) + 1 }, (_, i) => i * Math.max(1, step));
+  const labelEvery = Math.max(1, Math.ceil(data.weeks.length / 8));
   return (
     <section className="card surveillance-section">
-      <h2>Xu hướng theo tuần nhận báo cáo</h2>
-      <p className="muted">Chọn một cột để mở danh sách báo cáo trong tuần. Tuần ở biên chỉ tính các ngày thuộc kỳ đang xem.</p>
+      <h2>Báo cáo theo tuần</h2>
+      <p className="muted chart-copy">Bấm vào cột để xem báo cáo của tuần.</p>
       <div className="surveillance-chart-scroll">
-        <ol className="surveillance-weeks" aria-label="Số báo cáo theo tuần" style={{ minWidth: Math.max(260, data.weeks.length * 24) }}>
+        <div className="surveillance-week-plot" style={{ minWidth: Math.max(300, 58 + data.weeks.length * 24) }}>
+          <div className="surveillance-week-scale" aria-hidden="true">
+            {ticks.map((count) => (
+              <span key={count} style={{ bottom: `${100 * count / maximum}%` }}>{fmtInt(count)}</span>
+            ))}
+          </div>
+          <div className="surveillance-week-grid" aria-hidden="true">
+            {ticks.map((count) => <i key={count} style={{ bottom: `${100 * count / maximum}%` }} />)}
+          </div>
+          <ol className="surveillance-weeks" aria-label="Số báo cáo theo tuần">
           {data.weeks.map((w, i) => {
             const label = `${fmtRange(w.start, w.end)} · ${reportCount(w.reports)}`;
             return (
@@ -87,12 +101,13 @@ function WeeklyChart({ data, link }: { data: Dashboard; link: ScopeLink }) {
                   <span className="surveillance-week-tip" aria-hidden="true">{label}</span>
                 </Link>
                 <span className="surveillance-week-date" aria-hidden="true">
-                  {i % 4 === 0 ? fmtDay(w.start).slice(0, 5) : '\xa0'}
+                  {i % labelEvery === 0 ? fmtDay(w.start).slice(0, 5) : '\xa0'}
                 </span>
               </li>
             );
           })}
-        </ol>
+          </ol>
+        </div>
       </div>
     </section>
   );
@@ -111,8 +126,10 @@ function ReportList({ data, page, link, scope, keys, signalId, signalMethod, tog
 }) {
   return (
     <section className="card surveillance-section">
-      <h2>Danh sách báo cáo VAERS</h2>
-      <p className="muted" role="status">{reportCount(data.total)} · {periodLabel(data.current)}</p>
+      <div className="surveillance-section-head dossier-head">
+        <h2>Báo cáo VAERS</h2>
+        <p className="scope-count" role="status">{reportCount(data.total)}</p>
+      </div>
       {scope && <CreateReview key={JSON.stringify(scope)} scope={scope} keys={keys} signalId={signalId} signalMethod={signalMethod} onCreated={onCreated} />}
       {data.rows.length === 0 && <p>Không có báo cáo trên trang này.</p>}
       <div className="surveillance-reports">
@@ -141,8 +158,8 @@ function OverviewDetails({ initiallyOpen }: { initiallyOpen: boolean }) {
   const [open, setOpen] = useState(initiallyOpen);
   return <details className="card surveillance-section" open={open}
     onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary>Cơ cấu và độ đầy đủ dữ liệu</summary>
-    {open && <ErrorBoundary title="Cơ cấu và độ đầy đủ dữ liệu"><EdaTab workflow="A0" surveillance /></ErrorBoundary>}
+    <summary>Cơ cấu báo cáo và dữ liệu thiếu</summary>
+    {open && <ErrorBoundary title="Cơ cấu báo cáo và dữ liệu thiếu"><EdaTab workflow="A0" surveillance /></ErrorBoundary>}
   </details>;
 }
 
@@ -289,14 +306,17 @@ export function Doctor() {
       <div className="doctor-content">
         <header className="surveillance-head">
           <h1>Giám sát an toàn tiêm chủng</h1>
-          <p className="muted">VAERS Hoa Kỳ{view !== 'reviews' && period ? ` · Ngày nhận báo cáo ${periodLabel(period)}` : ''}</p>
-          {calendar.data?.meta.as_of && <small className="muted">Kho nạp đến {fmtAsOf(calendar.data.meta.as_of)}</small>}
+          <div className="surveillance-scope">
+            <span className="surveillance-source" title={calendar.data?.meta.as_of ? `Cập nhật kho ${fmtAsOf(calendar.data.meta.as_of)}` : undefined}>VAERS Hoa Kỳ</span>
+            {view !== 'reviews' && !signalView && period &&
+              <span>Ngày nhận báo cáo <strong>{periodLabel(period)}</strong></span>}
+          </div>
         </header>
         <nav className="surveillance-tabs" aria-label="Giám sát an toàn tiêm chủng">
           {TABS.filter((tab) => canReview || tab.view !== 'reviews').map((tab) =>
             <Link key={tab.view} to={navLink(tab.view)} aria-current={activeNav === tab.view ? 'page' : undefined}>{tab.label}</Link>)}
         </nav>
-        {view !== 'reviews' && <>
+        {view !== 'reviews' && <div className="surveillance-filters">
           <FilterBar filters={[...dateFilters, ...FILTERS.filter((f) => ['symptom','product'].includes(f.param))]}
             onClear={reset} canClear={hasAny || !!coSymptom || !!onsetBand || !!signalId}
             resetParams={[...REPORT_DETAILS, 'a9s']} />
@@ -308,7 +328,7 @@ export function Doctor() {
             <span>Sản phẩm khác, loại báo cáo có {applied.exclude_product}</span>
             <button type="button" className="btn-ghost" onClick={() => setMany({ exclude_product: undefined, page: undefined, signal_id: undefined })}>Bỏ phạm vi đối chiếu</button>
           </p>}
-        </>}
+        </div>}
         {hasReportContext && (
           <p className="review-active-filters">
             {(signalId || activeNav === 'signals') && <span>Từ danh sách tín hiệu</span>}
@@ -330,14 +350,15 @@ export function Doctor() {
           <>
             <div className="surveillance-stats">
               <StatCard label="Báo cáo trong kỳ" value={<Link to={reportLink()}>{fmtInt(data.reports)}</Link>}
-                hint={data.previous_reports == null ? undefined : `Kỳ đối chiếu có ${reportCount(data.previous_reports)}`} />
-              <StatCard label="Báo cáo nghiêm trọng" value={fmtInt(data.serious)}
-                hint="Có ít nhất một cờ nhập viện, đe dọa tính mạng, khuyết tật hoặc tử vong" />
+                hint={data.previous_reports == null ? undefined : `Kỳ trước · ${fmtInt(data.previous_reports)}`} />
+              <StatCard label="Có cờ nghiêm trọng" value={fmtInt(data.serious)}
+                hint={data.reports ? fmtPctPts(100 * data.serious / data.reports) + ' số báo cáo' : undefined}
+                info="Có ghi nhận nhập viện, đe dọa tính mạng, khuyết tật hoặc tử vong." />
               {canReview && <IndicatorCards query={applied} signalsLink={indicatorLink('signals')} reviewsLink={indicatorLink('reviews')} />}
             </div>
             <div className="surveillance-actions">
-              <Link className="btn-primary" to={reportLink()}>Mở báo cáo trong kỳ</Link>
-              <Link className="btn-ghost" to={analysisLink()}>Phân tích biến cố</Link>
+              <Link className="btn-primary" to={reportLink()}>Xem báo cáo</Link>
+              <Link className="btn-ghost" to={analysisLink()}>Xem biến cố thường gặp</Link>
             </div>
             <WeeklyChart data={data} link={reportLink} />
             <OverviewDetails key={params.get('overview_details')} initiallyOpen={params.get('overview_details') === '1'} />
