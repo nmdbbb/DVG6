@@ -1,6 +1,12 @@
 import { ChatPanel } from '../components/chat/ChatPanel';
+import { DoctorAssistant } from '../components/chat/DoctorAssistant';
+import { useAuth } from '../lib/auth';
 
 export function Chat() {
+  const { session } = useAuth();
+  if (session?.role === 'doctor') {
+    return <div className="chat-page"><h1>Trợ lý AI</h1><DoctorAssistant /></div>;
+  }
   return (
     <div className="chat-page">
       <header>

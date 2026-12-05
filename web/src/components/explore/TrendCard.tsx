@@ -12,14 +12,17 @@ import { EMPTY, toCardState, useExplore } from './context';
 type TrendSeries = ApiResponse<'/explore/trend'>['data']['series'];
 type Point = { period: 'current' | 'previous'; recv_month: string; month_index: number; n_reports: number; is_partial: boolean };
 
-export function TrendCard() {
+export function TrendCard({ currentOnly = false }: { currentOnly?: boolean }) {
   const ctx = useExplore();
   const { trend, applied } = ctx;
   const technical = useCan('technicalNames');
   const data = trend.data?.data;
-  const series = data?.series ?? EMPTY;
+  const series = useMemo(() => {
+    const periods = data?.series ?? EMPTY;
+    return currentOnly ? periods.filter((p) => p.period === 'current') : periods;
+  }, [data?.series, currentOnly]);
 
-  const option = useMemo(() => buildTrendOption(series), [series]);
+  const option = useMemo(() => buildTrendOption(series, currentOnly), [series, currentOnly]);
 
   const partial = series.some((p) => p.is_partial);
   const state = toCardState(trend, ctx, !!data && series.length === 0);
@@ -29,27 +32,27 @@ export function TrendCard() {
       title="Số báo cáo theo tháng nhận"
       subtitle={
         data
-          ? `Số báo cáo khác nhau theo ${dateWord}, kỳ hiện tại so với kỳ liền trước. Mẫu số tham chiếu: ${fmtInt(data.all_reports)} báo cáo trong kỳ hiện tại (chưa lọc).`
+          ? `Số báo cáo khác nhau theo ${dateWord}${currentOnly ? ' trong kỳ đang xem' : ', kỳ hiện tại so với kỳ liền trước'}. Mẫu số tham chiếu: ${fmtInt(data.all_reports)} báo cáo trong kỳ hiện tại (chưa lọc).`
           : `Số báo cáo khác nhau theo ${dateWord}.`
       }
-      n={data ? `${fmtInt(data.total)} (kỳ hiện tại) · ${fmtInt(data.previous_total)} (kỳ trước)` : undefined}
+      n={data ? currentOnly ? fmtInt(data.total) : `${fmtInt(data.total)} (kỳ hiện tại) · ${fmtInt(data.previous_total)} (kỳ trước)` : undefined}
       meta={trend.data?.meta}
       rows={series}
       csvName="khampha_xuhuong.csv"
       state={state}
       warnings={[partial && 'Điểm mờ là tháng chưa đủ dữ liệu: kỳ cắt giữa tháng hoặc dữ liệu chưa tới cuối tháng.']}
       notes={[
-        'Nhãn trục ngang "T7 / T1" là tháng của kỳ hiện tại / tháng cùng vị trí của kỳ trước (đường nét đứt); rê chuột để xem cả hai tháng kèm số báo cáo.',
+        !currentOnly && 'Nhãn trục ngang "T7 / T1" là tháng của kỳ hiện tại / tháng cùng vị trí của kỳ trước (đường nét đứt); rê chuột để xem cả hai tháng kèm số báo cáo.',
         applied.symptom && `Chỉ tính báo cáo có triệu chứng “${applied.symptom}”.`,
       ]}
     >
-      <Chart option={option} height={300} ariaLabel="Biểu đồ đường số báo cáo theo tháng nhận, kỳ hiện tại và kỳ trước" />
+      <Chart option={option} height={300} ariaLabel={currentOnly ? 'Biểu đồ đường số báo cáo theo tháng nhận trong kỳ' : 'Biểu đồ đường số báo cáo theo tháng nhận, kỳ hiện tại và kỳ trước'} />
     </ChartCard>
   );
 }
 
 /** Dựng option/mô hình biểu đồ (hàm thuần, không đụng DOM) để dùng lại trong smoke test. */
-export function buildTrendOption(series: TrendSeries) {
+export function buildTrendOption(series: TrendSeries, currentOnly = false) {
     const cur: Point[] = series.filter((p) => p.period === 'current');
     const prev: Point[] = series.filter((p) => p.period === 'previous');
     const len = Math.max(cur.length, prev.length);
@@ -74,7 +77,7 @@ export function buildTrendOption(series: TrendSeries) {
       grid: { left: 8, right: 16, top: 36, bottom: 8, containLabel: true },
       legend: {
         top: 0,
-        data: ['Kỳ hiện tại', 'Kỳ trước'],
+        data: currentOnly ? ['Kỳ hiện tại'] : ['Kỳ hiện tại', 'Kỳ trước'],
         textStyle: { color: t.textSecondary },
         icon: 'path://M0,5 L20,5 L20,7 L0,7 Z',
       },
@@ -87,7 +90,7 @@ export function buildTrendOption(series: TrendSeries) {
             pt
               ? `${esc(name)} ${fmtMonth(pt.recv_month)}: <b>${fmtInt(pt.n_reports)}</b> báo cáo${pt.is_partial ? ' (tháng chưa đủ)' : ''}`
               : `${esc(name)}: —`;
-          return `${line('Kỳ hiện tại', cur[i])}<br/>${line('Kỳ trước', prev[i])}`;
+          return currentOnly ? line('Kỳ hiện tại', cur[i]) : `${line('Kỳ hiện tại', cur[i])}<br/>${line('Kỳ trước', prev[i])}`;
         },
       },
       xAxis: {
@@ -101,9 +104,13 @@ export function buildTrendOption(series: TrendSeries) {
       yAxis: { type: 'value', name: 'Số báo cáo', nameTextStyle: { color: t.muted, fontSize: 11 }, ...axisStyle(t) },
       series: [
         { name: 'Kỳ hiện tại', type: 'line', data: c.full, symbol: 'circle', symbolSize: 8, lineStyle: { width: 2 }, itemStyle: { borderColor: t.surface, borderWidth: 2 } },
-        { name: 'Kỳ trước', type: 'line', data: p.full, symbol: 'circle', symbolSize: 8, lineStyle: { width: 2, type: 'dashed' }, itemStyle: { borderColor: t.surface, borderWidth: 2 } },
+        ...(currentOnly ? [] : [
+          { name: 'Kỳ trước', type: 'line', data: p.full, symbol: 'circle', symbolSize: 8, lineStyle: { width: 2, type: 'dashed' }, itemStyle: { borderColor: t.surface, borderWidth: 2 } },
+        ]),
         { name: 'Kỳ hiện tại (chưa đủ)', type: 'line', color: t.series1, data: c.faded, symbol: 'circle', symbolSize: 8, lineStyle: { width: 2, opacity: 0.35 }, itemStyle: { opacity: 0.35 }, tooltip: { show: false } },
-        { name: 'Kỳ trước (chưa đủ)', type: 'line', color: t.series2, data: p.faded, symbol: 'circle', symbolSize: 8, lineStyle: { width: 2, type: 'dashed', opacity: 0.35 }, itemStyle: { opacity: 0.35 }, tooltip: { show: false } },
+        ...(currentOnly ? [] : [
+          { name: 'Kỳ trước (chưa đủ)', type: 'line', color: t.series2, data: p.faded, symbol: 'circle', symbolSize: 8, lineStyle: { width: 2, type: 'dashed', opacity: 0.35 }, itemStyle: { opacity: 0.35 }, tooltip: { show: false } },
+        ]),
       ],
     });
 }

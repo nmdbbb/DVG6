@@ -59,3 +59,10 @@ grant update (status) on analytics.model_registry to etl_writer;
 grant usage on schema ops to api_reader;
 grant select, insert on ops.model_decision to api_reader;
 grant usage, select on sequence ops.model_decision_decision_id_seq to api_reader;
+
+-- Hồ sơ rà soát lưu riêng trong ops; API giới hạn mỗi truy vấn theo tài khoản.
+grant select, insert on ops.surveillance_review to api_reader;
+grant update (title, note, status, revision, updated_at) on ops.surveillance_review to api_reader;
+
+grant select, insert on ops.surveillance_signal_status to api_reader;
+grant update (status, updated_at) on ops.surveillance_signal_status to api_reader;

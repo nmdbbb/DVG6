@@ -651,7 +651,7 @@ def _n_of(data: Any, row_count: int | None) -> int | None:
     return row_count
 
 
-def execute(role: Role, name: str, raw_args: dict) -> ToolOutcome:
+def execute(role: Role, name: str, raw_args: dict, *, serial_query: bool = False) -> ToolOutcome:
     """Chạy một tool. Kiểm tra lại vai trò ở đây, không tin danh sách đã gửi cho LLM."""
     record = {"name": name, "args": raw_args, "source": None, "as_of": None, "n": None}
     tool = REGISTRY.get(name)
@@ -667,6 +667,9 @@ def execute(role: Role, name: str, raw_args: dict) -> ToolOutcome:
     record["args"] = args.model_dump(mode="json", exclude_none=True)
     try:
         with engine.connect() as conn:
+            if serial_query:
+                # Use a serial plan when the local PostgreSQL container has a small /dev/shm.
+                conn.exec_driver_sql("SET LOCAL max_parallel_workers_per_gather = 0")
             env = tool.run(conn, args)
     except HTTPException as exc:
         return _error(record, f"Yêu cầu không hợp lệ: {exc.detail}")

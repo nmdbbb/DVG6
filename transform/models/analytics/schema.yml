@@ -399,3 +399,8 @@ models:
         description: Hash dòng hiện tại, NULL nếu dòng bị gỡ khỏi snapshot.
       - name: changed_fields
         description: Tên trường thay đổi; rỗng cho NEW/REMOVED vì không có cặp payload để diff.
+  - name: mart_report_detail
+    description: >
+      Chi tiết một báo cáo VAERS đã xuất hiện trong mart_report. Lấy mô tả và
+      xét nghiệm từ VAERSDATA cùng lô với bản ghi chuẩn, cùng các dòng VAERSVAX
+      từ lô thành công. Giá trị có thể thiếu và được trình bày theo nguồn.

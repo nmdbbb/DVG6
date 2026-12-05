@@ -12,6 +12,9 @@ export const OUTCOME_LABEL: Record<Outcome, string> = {
 export const DIM_LABEL: Record<string, string> = {
   product: 'Sản phẩm vắc xin',
   manufacturer: 'Hãng',
+  vaccine_type: 'Loại vắc xin',
+  lot: 'Mã lô',
+  state_code: 'Bang hoặc lãnh thổ',
   dose_series: 'Mũi tiêm',
   age_group: 'Nhóm tuổi',
   sex: 'Giới tính',
@@ -22,9 +25,27 @@ export const DIM_LABEL: Record<string, string> = {
 
 const SEX: Record<string, string> = { F: 'Nữ (F)', M: 'Nam (M)' };
 
+const STATES: Record<string, string> = {
+  AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas',
+  CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware',
+  DC: 'Washington, DC', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii',
+  ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa',
+  KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine',
+  MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota',
+  MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska',
+  NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico',
+  NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio',
+  OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island',
+  SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas',
+  UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington',
+  WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming', AS: 'American Samoa',
+  GU: 'Guam', MP: 'Northern Mariana Islands', PR: 'Puerto Rico', VI: 'U.S. Virgin Islands',
+};
+
 export function valueLabel(dim: string, value: string): string {
   if (value === 'UNKNOWN') return 'Không rõ (UNKNOWN)';
   if (value === 'UNKNOWN / UNSPECIFIED') return 'Không rõ / không xác định';
+  if (dim === 'state_code' && STATES[value]) return `${value} · ${STATES[value]}`;
   if (dim === 'sex') return SEX[value] ?? value;
   if (dim === 'dose_series' && /^\d+$/.test(value)) return `Mũi ${value}`;
   return value;
