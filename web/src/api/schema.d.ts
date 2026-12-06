@@ -486,6 +486,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/surveillance/overview/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview Changes */
+        get: operations["overview_changes_surveillance_overview_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/surveillance/groups": {
         parameters: {
             query?: never;
@@ -495,6 +512,74 @@ export interface paths {
         };
         /** Groups */
         get: operations["groups_surveillance_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/surveillance/symptom-clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Symptom Clusters */
+        get: operations["symptom_clusters_surveillance_symptom_clusters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/surveillance/uc8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Uc8 Overview */
+        get: operations["uc8_overview_surveillance_uc8_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/surveillance/uc8/monitoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Uc8 Monitoring */
+        get: operations["uc8_monitoring_surveillance_uc8_monitoring_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/surveillance/uc8/monitoring/contributors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Uc8 Monitoring Contributors */
+        get: operations["uc8_monitoring_contributors_surveillance_uc8_monitoring_contributors_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -582,6 +667,93 @@ export interface paths {
         get: operations["matrix_surveillance_vaccine_matrix_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/surveillance/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Publication Comparison */
+        get: operations["publication_comparison_surveillance_publications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/surveillance/uc8/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Doctor Requests */
+        get: operations["doctor_requests_surveillance_uc8_requests_get"];
+        put?: never;
+        /** Request Retrain */
+        post: operations["request_retrain_surveillance_uc8_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/uc8/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Requests */
+        get: operations["admin_requests_admin_uc8_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/uc8/requests/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Request */
+        post: operations["review_request_admin_uc8_requests_decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/uc8/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Releases */
+        get: operations["releases_admin_uc8_releases_get"];
+        put?: never;
+        /** Release */
+        post: operations["release_admin_uc8_releases_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1280,6 +1452,55 @@ export interface components {
             /** Missing */
             missing: components["schemas"]["MissingField"][];
         };
+        /** ClusterDetail */
+        ClusterDetail: {
+            /** Id */
+            id: string;
+            /** Age Groups */
+            age_groups: components["schemas"]["ClusterGroup"][];
+            /** Manufacturers */
+            manufacturers: components["schemas"]["ClusterGroup"][];
+        };
+        /** ClusterGroup */
+        ClusterGroup: {
+            /** Label */
+            label: string;
+            /** Reports */
+            reports: number;
+        };
+        /** ClusterPeriod */
+        ClusterPeriod: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Reports */
+            reports: number;
+        };
+        /** ClusterPoint */
+        ClusterPoint: {
+            /** Number */
+            number: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** ClusterTerm */
+        ClusterTerm: {
+            /** Term */
+            term: string;
+            /** Reports */
+            reports: number;
+            /** Sample Reports */
+            sample_reports: number;
+        };
         /** CoReportCount */
         CoReportCount: {
             /** Symptom */
@@ -1332,6 +1553,19 @@ export interface components {
             null_count: number | null;
             /** Null Rate */
             null_rate: string | null;
+        };
+        /** ComparisonRow */
+        ComparisonRow: {
+            /** Value */
+            value: string;
+            /** Current Reports */
+            current_reports: number;
+            /** Previous Reports */
+            previous_reports: number;
+            /** Current Serious */
+            current_serious: number;
+            /** Previous Serious */
+            previous_serious: number;
         };
         /** Contributor */
         Contributor: {
@@ -1701,9 +1935,29 @@ export interface components {
             data: components["schemas"]["api__schemas__explore__Onset"];
             meta: components["schemas"]["Meta"];
         };
+        /** Envelope[OverviewComparison] */
+        Envelope_OverviewComparison_: {
+            data: components["schemas"]["OverviewComparison"];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[PeriodInfo] */
         Envelope_PeriodInfo_: {
             data: components["schemas"]["PeriodInfo"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[PublicationComparison] */
+        Envelope_PublicationComparison_: {
+            data: components["schemas"]["PublicationComparison"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[ReleaseEntry] */
+        Envelope_ReleaseEntry_: {
+            data: components["schemas"]["ReleaseEntry"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[ReleaseView] */
+        Envelope_ReleaseView_: {
+            data: components["schemas"]["ReleaseView"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[ReportDetail] */
@@ -1714,6 +1968,11 @@ export interface components {
         /** Envelope[ReportPage] */
         Envelope_ReportPage_: {
             data: components["schemas"]["ReportPage"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[RetrainRequest] */
+        Envelope_RetrainRequest_: {
+            data: components["schemas"]["RetrainRequest"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[ReviewIndicators] */
@@ -1746,6 +2005,11 @@ export interface components {
             data: components["schemas"]["Surveillance"];
             meta: components["schemas"]["Meta"];
         };
+        /** Envelope[SymptomClusterPage] */
+        Envelope_SymptomClusterPage_: {
+            data: components["schemas"]["SymptomClusterPage"];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[SymptomProfile] */
         Envelope_SymptomProfile_: {
             data: components["schemas"]["SymptomProfile"];
@@ -1754,6 +2018,21 @@ export interface components {
         /** Envelope[Trend] */
         Envelope_Trend_: {
             data: components["schemas"]["Trend"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[UC8ContributorPage] */
+        Envelope_UC8ContributorPage_: {
+            data: components["schemas"]["UC8ContributorPage"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[UC8Monitoring] */
+        Envelope_UC8Monitoring_: {
+            data: components["schemas"]["UC8Monitoring"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[UC8Overview] */
+        Envelope_UC8Overview_: {
+            data: components["schemas"]["UC8Overview"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[list[ActiveModel]] */
@@ -1844,6 +2123,12 @@ export interface components {
         Envelope_list_RegistryModel__: {
             /** Data */
             data: components["schemas"]["RegistryModel"][];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[list[RetrainRequest]] */
+        Envelope_list_RetrainRequest__: {
+            /** Data */
+            data: components["schemas"]["RetrainRequest"][];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[list[Review]] */
@@ -2236,6 +2521,13 @@ export interface components {
             /** Death */
             death: number;
         };
+        /** OverviewComparison */
+        OverviewComparison: {
+            current: components["schemas"]["DateRange"];
+            previous: components["schemas"]["DateRange"] | null;
+            /** Groups */
+            groups: components["schemas"]["ComparisonRow"][];
+        };
         /** Period */
         Period: {
             /**
@@ -2288,6 +2580,64 @@ export interface components {
             symptom_reports: number;
             /** Pct */
             pct: number | null;
+        };
+        /** Publication */
+        Publication: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Warehouse Version */
+            warehouse_version: string;
+            /** As Of */
+            as_of: string | null;
+            /**
+             * Captured At
+             * Format: date-time
+             */
+            captured_at: string;
+            /** Quality Run */
+            quality_run: string;
+            /** Reports */
+            reports: number;
+        };
+        /** PublicationComparison */
+        PublicationComparison: {
+            current: components["schemas"]["Publication"] | null;
+            previous: components["schemas"]["Publication"] | null;
+            /** Previous Reports */
+            previous_reports?: number | null;
+            /** Current Reports */
+            current_reports?: number | null;
+            /** Added */
+            added?: number | null;
+            /** Removed */
+            removed?: number | null;
+            /** Changed */
+            changed?: number | null;
+            /** Examples */
+            examples?: components["schemas"]["PublicationContribution"][];
+        };
+        /** PublicationContribution */
+        PublicationContribution: {
+            /** Report Key */
+            report_key: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "added" | "removed" | "changed";
+            /** Previous Batch */
+            previous_batch: string | null;
+            /** Current Batch */
+            current_batch: string | null;
+            /** Previous Raw Hash */
+            previous_raw_hash: string | null;
+            /** Current Raw Hash */
+            current_raw_hash: string | null;
+            /** Fields */
+            fields: string[];
         };
         /** QualityCheck */
         QualityCheck: {
@@ -2389,6 +2739,66 @@ export interface components {
             /** @description Quyết định đã ghi (nếu có); chỉ ghi lại, không promote. */
             decision: components["schemas"]["Decision"] | null;
         };
+        /** ReleaseCandidate */
+        ReleaseCandidate: {
+            /** Model Version */
+            model_version: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Approved */
+            approved: boolean;
+        };
+        /** ReleaseEntry */
+        ReleaseEntry: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "promote" | "rollback";
+            /** From Version */
+            from_version: string;
+            /** To Version */
+            to_version: string;
+            /** Note */
+            note: string;
+            /** Release Id */
+            release_id: number;
+            /** Acted By */
+            acted_by: string;
+            /**
+             * Acted At
+             * Format: date-time
+             */
+            acted_at: string;
+        };
+        /** ReleaseIn */
+        ReleaseIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "promote" | "rollback";
+            /** From Version */
+            from_version: string;
+            /** To Version */
+            to_version: string;
+            /** Note */
+            note: string;
+        };
+        /** ReleaseView */
+        ReleaseView: {
+            /** Serving */
+            serving: string;
+            /** Rollback */
+            rollback: string | null;
+            /** Candidates */
+            candidates: components["schemas"]["ReleaseCandidate"][];
+            /** History */
+            history: components["schemas"]["ReleaseEntry"][];
+        };
         /** Report */
         Report: {
             /** Report Key */
@@ -2408,10 +2818,29 @@ export interface components {
             numdays: number | null;
             /** Outcomes */
             outcomes: ("hospitalized" | "er_visit" | "life_threatening" | "disability" | "death")[];
+            /** Uc8 Flags */
+            uc8_flags?: ("HOSPITAL" | "L_THREAT" | "DISABLE" | "DIED" | "X_STAY" | "BIRTH_DEFECT")[] | null;
             /** Symptoms */
             symptoms: string[];
             /** Vaccines */
             vaccines: string[];
+        };
+        /** ReportBucket */
+        ReportBucket: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Reports */
+            reports: number | null;
+            /** Partial */
+            partial: boolean;
         };
         /** ReportDetail */
         ReportDetail: {
@@ -2489,6 +2918,67 @@ export interface components {
             total: number;
             /** Rows */
             rows: components["schemas"]["Report"][];
+        };
+        /** RequestCreate */
+        RequestCreate: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Version */
+            version: string;
+            scope: components["schemas"]["ReviewScope"];
+            /** Reason */
+            reason: string;
+        };
+        /** RequestDecision */
+        RequestDecision: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "accepted" | "rejected";
+            /** Note */
+            note: string;
+        };
+        /** RetrainRequest */
+        RetrainRequest: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Requested By */
+            requested_by: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Model Version */
+            model_version: string;
+            /** Publication Id */
+            publication_id: string | null;
+            scope: components["schemas"]["ReviewScope"];
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "requested" | "accepted" | "rejected";
+            /** Reviewed By */
+            reviewed_by: string | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Review Note */
+            review_note: string | null;
         };
         /** Review */
         Review: {
@@ -2623,6 +3113,10 @@ export interface components {
             co_symptom?: string | null;
             /** Onset Band */
             onset_band?: ("0" | "1" | "2" | "3-4" | "5-7" | "8-14" | "15-30" | "31+") | null;
+            /** Cluster Id */
+            cluster_id?: string | null;
+            /** Uc8 Version */
+            uc8_version?: string | null;
         };
         /** ReviewUpdate */
         ReviewUpdate: {
@@ -2915,14 +3409,48 @@ export interface components {
             reports: number;
             /** Previous Reports */
             previous_reports: number | null;
+            /** Previous Serious */
+            previous_serious: number | null;
             /** Serious */
             serious: number;
+            /** Months */
+            months: components["schemas"]["ReportBucket"][];
             /** Weeks */
-            weeks: components["schemas"]["Week"][];
+            weeks: components["schemas"]["ReportBucket"][];
             /** Frequency */
             frequency: components["schemas"]["Frequency"][];
             /** Outcomes */
             outcomes: components["schemas"]["OutcomeCount"][];
+        };
+        /** SymptomCluster */
+        SymptomCluster: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: number;
+            /** Reports */
+            reports: number;
+            /** Previous Reports */
+            previous_reports: number | null;
+            /** Terms */
+            terms: components["schemas"]["ClusterTerm"][];
+        };
+        /** SymptomClusterPage */
+        SymptomClusterPage: {
+            /** Version */
+            version: string;
+            /** Representation */
+            representation: string;
+            /** Population */
+            population: number;
+            pilot: components["schemas"]["ClusterPeriod"];
+            current: components["schemas"]["ClusterPeriod"];
+            previous: components["schemas"]["ClusterPeriod"] | null;
+            /** Clusters */
+            clusters: components["schemas"]["SymptomCluster"][];
+            /** Points */
+            points: components["schemas"]["ClusterPoint"][];
+            detail?: components["schemas"]["ClusterDetail"] | null;
         };
         /**
          * SymptomFrequency
@@ -3087,6 +3615,227 @@ export interface components {
              */
             is_partial: boolean;
         };
+        /** UC8Confusion */
+        UC8Confusion: {
+            /** Tp */
+            tp: number;
+            /** Fp */
+            fp: number;
+            /** Fn */
+            fn: number;
+            /** Tn */
+            tn: number;
+        };
+        /** UC8Contributor */
+        UC8Contributor: {
+            /** Report Key */
+            report_key: number;
+            /**
+             * Received
+             * Format: date
+             */
+            received: string;
+            /** Flags */
+            flags: ("HOSPITAL" | "L_THREAT" | "DISABLE" | "DIED" | "X_STAY" | "BIRTH_DEFECT")[];
+            /** Score */
+            score: number;
+            /** Predicted */
+            predicted: boolean;
+        };
+        /** UC8ContributorPage */
+        UC8ContributorPage: {
+            /** Total */
+            total: number;
+            /** Reports */
+            reports: components["schemas"]["UC8Contributor"][];
+        };
+        /** UC8FlagCount */
+        UC8FlagCount: {
+            /**
+             * Flag
+             * @enum {string}
+             */
+            flag: "HOSPITAL" | "L_THREAT" | "DISABLE" | "DIED" | "X_STAY" | "BIRTH_DEFECT";
+            /** Reports */
+            reports: number;
+        };
+        /** UC8GroupCount */
+        UC8GroupCount: {
+            /** Reports */
+            reports: number;
+            /** Serious */
+            serious: number;
+            /** Label */
+            label: string;
+        };
+        /** UC8LevelCount */
+        UC8LevelCount: {
+            /** Label */
+            label: string;
+            /** Baseline */
+            baseline: number;
+            /** Current */
+            current: number;
+        };
+        /** UC8Monitoring */
+        UC8Monitoring: {
+            /** Version */
+            version: string;
+            /** Threshold */
+            threshold: number;
+            baseline: components["schemas"]["UC8Window"];
+            current: components["schemas"]["UC8Window"];
+            test: components["schemas"]["UC8Window"];
+            /** Months */
+            months: components["schemas"]["UC8Month"][];
+            /** Shifts */
+            shifts: components["schemas"]["UC8Shift"][];
+        };
+        /** UC8Month */
+        UC8Month: {
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Reports */
+            reports: number;
+            /** Observed */
+            observed: number;
+            /** Predicted */
+            predicted: number;
+            /** Test Reports */
+            test_reports: number;
+            /** Test Precision */
+            test_precision: number | null;
+            /** Test Recall */
+            test_recall: number | null;
+            /** Test Ap */
+            test_ap: number | null;
+            /** Test Brier */
+            test_brier: number | null;
+        };
+        /** UC8OddsRatio */
+        UC8OddsRatio: {
+            /** Feature */
+            feature: string;
+            /** Category */
+            category: string;
+            /** Reference */
+            reference: string;
+            /** Train Reports */
+            train_reports: number;
+            /** Train Positive */
+            train_positive: number;
+            /** Odds Ratio */
+            odds_ratio: number;
+            /** Ci95 Low */
+            ci95_low: number;
+            /** Ci95 High */
+            ci95_high: number;
+        };
+        /** UC8Overview */
+        UC8Overview: {
+            /** Reports */
+            reports: number;
+            /** Serious */
+            serious: number;
+            /** Version */
+            version: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Source Start
+             * Format: date
+             */
+            source_start: string;
+            /**
+             * Source End
+             * Format: date
+             */
+            source_end: string;
+            /** Threshold */
+            threshold: number;
+            /** Groups */
+            groups: {
+                [key: string]: components["schemas"]["UC8GroupCount"][];
+            };
+            /** Flags */
+            flags: components["schemas"]["UC8FlagCount"][];
+            /** Odds Ratios */
+            odds_ratios: components["schemas"]["UC8OddsRatio"][];
+            /** Train Reports */
+            train_reports: number;
+            /** Validation Reports */
+            validation_reports: number;
+            test: components["schemas"]["UC8Test"];
+            filtered_test: components["schemas"]["UC8Confusion"];
+        };
+        /** UC8Shift */
+        UC8Shift: {
+            /**
+             * Feature
+             * @enum {string}
+             */
+            feature: "age_group" | "sex" | "manufacturer" | "dose" | "onset_group" | "symptom_group";
+            /** Divergence */
+            divergence: number | null;
+            /** Levels */
+            levels: components["schemas"]["UC8LevelCount"][];
+        };
+        /** UC8Test */
+        UC8Test: {
+            /** Reports */
+            reports: number;
+            /** Serious */
+            serious: number;
+            /**
+             * First Received
+             * Format: date
+             */
+            first_received: string;
+            /**
+             * Last Received
+             * Format: date
+             */
+            last_received: string;
+            /** Prevalence */
+            prevalence: number;
+            /** Average Precision */
+            average_precision: number;
+            /** Roc Auc */
+            roc_auc: number;
+            /** Precision */
+            precision: number;
+            /** Recall */
+            recall: number;
+            /** F1 */
+            f1: number;
+            confusion_matrix: components["schemas"]["UC8Confusion"];
+        };
+        /** UC8Window */
+        UC8Window: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Reports */
+            reports: number;
+        };
         /** VaccineRecord */
         VaccineRecord: {
             /** Type */
@@ -3116,21 +3865,6 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
-        };
-        /** Week */
-        Week: {
-            /**
-             * Start
-             * Format: date
-             */
-            start: string;
-            /**
-             * End
-             * Format: date
-             */
-            end: string;
-            /** Reports */
-            reports: number;
         };
         /** Onset */
         api__schemas__doctor__Onset: {
@@ -4221,6 +4955,60 @@ export interface operations {
             };
         };
     };
+    overview_changes_surveillance_overview_changes_get: {
+        parameters: {
+            query?: {
+                group_by?: "age_group" | "sex";
+                /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
+                recv_from?: string | null;
+                /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */
+                recv_to?: string | null;
+                /** @description PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER, UNKNOWN. */
+                manufacturer?: string | null;
+                /** @description Tên sản phẩm vắc xin. */
+                product?: string | null;
+                /** @description Nhóm tuổi, gồm UNKNOWN. */
+                age_group?: string | null;
+                /** @description F, M hoặc 'UNKNOWN / UNSPECIFIED'. */
+                sex?: string | null;
+                /** @description Tên triệu chứng chuẩn (khớp chính xác). */
+                symptom?: string | null;
+                /** @description Chỉ báo cáo có kết cục này. */
+                outcome?: ("hospitalized" | "er_visit" | "life_threatening" | "disability" | "death") | null;
+                vaccine_type?: string | null;
+                dose_series?: string | null;
+                lot?: string | null;
+                state_code?: string | null;
+                severity?: ("serious" | "other") | null;
+                recovery?: ("Y" | "N" | "UNKNOWN") | null;
+                exclude_product?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_OverviewComparison_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     groups_surveillance_groups_get: {
         parameters: {
             query?: {
@@ -4275,10 +5063,229 @@ export interface operations {
             };
         };
     };
+    symptom_clusters_surveillance_symptom_clusters_get: {
+        parameters: {
+            query?: {
+                focus?: string | null;
+                /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
+                recv_from?: string | null;
+                /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */
+                recv_to?: string | null;
+                /** @description PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER, UNKNOWN. */
+                manufacturer?: string | null;
+                /** @description Tên sản phẩm vắc xin. */
+                product?: string | null;
+                /** @description Nhóm tuổi, gồm UNKNOWN. */
+                age_group?: string | null;
+                /** @description F, M hoặc 'UNKNOWN / UNSPECIFIED'. */
+                sex?: string | null;
+                /** @description Tên triệu chứng chuẩn (khớp chính xác). */
+                symptom?: string | null;
+                /** @description Chỉ báo cáo có kết cục này. */
+                outcome?: ("hospitalized" | "er_visit" | "life_threatening" | "disability" | "death") | null;
+                vaccine_type?: string | null;
+                dose_series?: string | null;
+                lot?: string | null;
+                state_code?: string | null;
+                severity?: ("serious" | "other") | null;
+                recovery?: ("Y" | "N" | "UNKNOWN") | null;
+                exclude_product?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SymptomClusterPage_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    uc8_overview_surveillance_uc8_get: {
+        parameters: {
+            query?: {
+                /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
+                recv_from?: string | null;
+                /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */
+                recv_to?: string | null;
+                /** @description PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER, UNKNOWN. */
+                manufacturer?: string | null;
+                /** @description Tên sản phẩm vắc xin. */
+                product?: string | null;
+                /** @description Nhóm tuổi, gồm UNKNOWN. */
+                age_group?: string | null;
+                /** @description F, M hoặc 'UNKNOWN / UNSPECIFIED'. */
+                sex?: string | null;
+                /** @description Tên triệu chứng chuẩn (khớp chính xác). */
+                symptom?: string | null;
+                /** @description Chỉ báo cáo có kết cục này. */
+                outcome?: ("hospitalized" | "er_visit" | "life_threatening" | "disability" | "death") | null;
+                vaccine_type?: string | null;
+                dose_series?: string | null;
+                lot?: string | null;
+                state_code?: string | null;
+                severity?: ("serious" | "other") | null;
+                recovery?: ("Y" | "N" | "UNKNOWN") | null;
+                exclude_product?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_UC8Overview_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    uc8_monitoring_surveillance_uc8_monitoring_get: {
+        parameters: {
+            query?: {
+                /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
+                recv_from?: string | null;
+                /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */
+                recv_to?: string | null;
+                /** @description PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER, UNKNOWN. */
+                manufacturer?: string | null;
+                /** @description Tên sản phẩm vắc xin. */
+                product?: string | null;
+                /** @description Nhóm tuổi, gồm UNKNOWN. */
+                age_group?: string | null;
+                /** @description F, M hoặc 'UNKNOWN / UNSPECIFIED'. */
+                sex?: string | null;
+                /** @description Tên triệu chứng chuẩn (khớp chính xác). */
+                symptom?: string | null;
+                /** @description Chỉ báo cáo có kết cục này. */
+                outcome?: ("hospitalized" | "er_visit" | "life_threatening" | "disability" | "death") | null;
+                vaccine_type?: string | null;
+                dose_series?: string | null;
+                lot?: string | null;
+                state_code?: string | null;
+                severity?: ("serious" | "other") | null;
+                recovery?: ("Y" | "N" | "UNKNOWN") | null;
+                exclude_product?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_UC8Monitoring_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    uc8_monitoring_contributors_surveillance_uc8_monitoring_contributors_get: {
+        parameters: {
+            query: {
+                version: string;
+                feature: "age_group" | "sex" | "manufacturer" | "dose" | "onset_group" | "symptom_group";
+                value: string;
+                page?: number;
+                /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
+                recv_from?: string | null;
+                /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */
+                recv_to?: string | null;
+                /** @description PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER, UNKNOWN. */
+                manufacturer?: string | null;
+                /** @description Tên sản phẩm vắc xin. */
+                product?: string | null;
+                /** @description Nhóm tuổi, gồm UNKNOWN. */
+                age_group?: string | null;
+                /** @description F, M hoặc 'UNKNOWN / UNSPECIFIED'. */
+                sex?: string | null;
+                /** @description Tên triệu chứng chuẩn (khớp chính xác). */
+                symptom?: string | null;
+                /** @description Chỉ báo cáo có kết cục này. */
+                outcome?: ("hospitalized" | "er_visit" | "life_threatening" | "disability" | "death") | null;
+                vaccine_type?: string | null;
+                dose_series?: string | null;
+                lot?: string | null;
+                state_code?: string | null;
+                severity?: ("serious" | "other") | null;
+                recovery?: ("Y" | "N" | "UNKNOWN") | null;
+                exclude_product?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_UC8ContributorPage_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reports_surveillance_reports_get: {
         parameters: {
             query?: {
                 page?: number;
+                cluster_id?: string | null;
+                uc8_version?: string | null;
                 /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
                 recv_from?: string | null;
                 /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */
@@ -4488,6 +5495,197 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_list_MatrixCell__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publication_comparison_surveillance_publications_get: {
+        parameters: {
+            query: {
+                recv_from: string;
+                recv_to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PublicationComparison_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    doctor_requests_surveillance_uc8_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_RetrainRequest__"];
+                };
+            };
+        };
+    };
+    request_retrain_surveillance_uc8_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_RetrainRequest_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_requests_admin_uc8_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_RetrainRequest__"];
+                };
+            };
+        };
+    };
+    review_request_admin_uc8_requests_decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_RetrainRequest_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    releases_admin_uc8_releases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ReleaseView_"];
+                };
+            };
+        };
+    };
+    release_admin_uc8_releases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ReleaseEntry_"];
                 };
             };
             /** @description Validation Error */

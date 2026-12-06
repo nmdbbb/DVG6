@@ -1,13 +1,14 @@
 import type { ExtraWorkflow } from '../components/explore/ExtraEda';
 import type { Workflow } from '../components/explore/EdaComparison';
 
-export type SurveillanceEda = Exclude<Workflow, 'A0'> | Exclude<ExtraWorkflow, 'noise'>;
+export type SurveillanceEda = Exclude<Workflow, 'A0'> | Exclude<ExtraWorkflow, 'noise'> | 'UC8';
 
 export const QUESTIONS: { label: string; items: { id: SurveillanceEda; label: string }[] }[] = [
   { label: 'Biến cố và kết cục', items: [
     { id: 'A1', label: 'Số báo cáo theo biến cố' },
     { id: 'A9', label: 'Thời gian khởi phát' },
     { id: 'A10', label: 'Kết cục được báo cáo' },
+    { id: 'UC8', label: 'Yếu tố liên quan đến kết cục nghiêm trọng' },
   ] },
   { label: 'Nhóm báo cáo', items: [
     { id: 'A12', label: 'Tỷ trọng biến cố theo nhóm' },

@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from api.schemas.doctor_analytics import CohortEvidence
 from api.schemas.signals import SignalEvidence, SignalId, SignalMethod
+from api.schemas.symptom_clusters import ClusterId
+from api.schemas.uc8 import UC8Version
 from api.services.query import Outcome, Recovery, Severity
 
 OnsetBand = Literal["0", "1", "2", "3-4", "5-7", "8-14", "15-30", "31+"]
@@ -32,6 +34,8 @@ class ReviewScope(BaseModel):
     exclude_product: str | None = Field(None, max_length=200)
     co_symptom: Term | None = None
     onset_band: OnsetBand | None = None
+    cluster_id: ClusterId | None = None
+    uc8_version: UC8Version | None = None
 
     @model_validator(mode="after")
     def validate_scope(self):
@@ -41,6 +45,8 @@ class ReviewScope(BaseModel):
             raise ValueError("Chọn một sản phẩm hoặc nhóm sản phẩm đối chiếu.")
         if self.co_symptom and (not self.symptom or self.co_symptom == self.symptom):
             raise ValueError("Cần hai biến cố khác nhau để lọc đồng báo cáo.")
+        if self.cluster_id and self.uc8_version:
+            raise ValueError("Chọn phạm vi từ một nguồn rà soát.")
         return self
 
 

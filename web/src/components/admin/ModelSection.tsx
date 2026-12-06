@@ -9,6 +9,8 @@ import { type Column, DataTable } from '../DataTable';
 import { Modal } from '../Modal';
 import { StatusBadge } from '../QualityBadge';
 
+import { UC8RequestQueue } from './UC8RequestQueue';
+import { UC8Releases } from './UC8Releases';
 type Model = ApiResponse<'/admin/model/registry'>['data'][number];
 type Shift = ApiResponse<'/admin/model/shift'>['data'][number];
 type Decision = ApiResponse<'/admin/model/decisions'>['data'][number];
@@ -205,6 +207,8 @@ export function ModelSection() {
 
   return (
     <section id="model" className="model-section">
+      <UC8RequestQueue />
+      <UC8Releases round={reload} onDone={() => setReload((n) => n + 1)} />
       <ChartCard
         title="Theo dõi mô hình dự báo"
         subtitle={

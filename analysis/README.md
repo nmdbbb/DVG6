@@ -219,3 +219,116 @@ Run `frontend/11_symptom_cooccurrence.ipynb`; outputs are `11_symptom_cooccurren
 A12 selects one variable from product, manufacturer, dose series, age group, sex, or report year. It displays the top 10 symptoms across that variable. Each heatmap cell shows distinct reports with the symptom / distinct reports in the subgroup, plus the percentage. Missing/unspecified values remain as UNKNOWN. Product, manufacturer, and dose-series groups may overlap when a report lists multiple vaccines. These are report percentages, not risks among vaccinated people.
 
 Outputs: `12_symptom_percentage_by_group.png` and `12_symptom_percentage_by_group.csv`.
+
+## Cụm triệu chứng trên báo cáo VAERS
+
+`export_symptom_reports.py` lấy mẫu tái lập từ kho dashboard đang chạy.
+`symptom_clusters.py` so trên cùng mẫu hai biểu diễn có mặt thuật ngữ và TF-IDF.
+HDBSCAN dùng embedding UMAP 15 chiều và chạy với nhiều cách chọn cụm. UMAP 2D
+chỉ dùng để vẽ. Bộ lọc thuật ngữ của pilot giữ các kết quả bất thường như
+tăng nhịp tim và giảm tiểu cầu, đồng thời bỏ một danh sách cụ thể các tên
+thủ thuật và lỗi hành chính. Danh sách này nằm trong artifact của từng phiên bản.
+
+Chuẩn bị môi trường CUDA 12 riêng theo `requirements-clustering.txt`. Chạy
+tệp export với Python trong container API để tái sử dụng kết nối kho dữ liệu.
+Ví dụ, với `compose_file` trỏ tới Compose của dashboard và `output_dir`
+là thư mục kết quả ngoài source:
+
+```sh
+docker compose -f "$compose_file" exec -T api python - --start 2021-10-01 --end 2021-12-31 --size 25000 \
+  < analysis/export_symptom_reports.py > "$output_dir/sample.jsonl"
+CUDA_VISIBLE_DEVICES="$(nvidia-smi -i 4 --query-gpu=uuid --format=csv,noheader)" VAERS_CLUSTER_GPU=4 \
+  /path/to/venv/bin/python analysis/symptom_clusters.py "$output_dir/sample.jsonl" "$output_dir/run"
+```
+
+`metrics.json` lưu độ phủ và độ ổn định qua lần chạy lại trên 80% mẫu.
+Lựa chọn pilot ưu tiên cấu hình có ít nhất 40% báo cáo đủ điều kiện được gán
+và cụm lớn nhất chiếm tối đa 70% số báo cáo được gán. Trong các cấu hình đạt
+điều kiện, chọn theo Jaccard trung bình qua các cụm. Đây là ngưỡng thử nghiệm.
+`clusters.csv` và `review_sample.csv` phục vụ rà soát cụm và báo cáo đại diện.
+
+Đưa `pilot.json` vào thư mục `VAERS_SYMPTOM_CLUSTER_DIR` của API với tên
+`<version>.json`, rồi chuyển liên kết `current.json` sang phiên bản mới.
+Mặc định của dashboard là `api/.symptom_clusters/` và thư mục này được bỏ qua
+khi commit hoặc build. Giữ các bản đã dùng để mở lại phạm vi cụm của hồ sơ.
+Khi mốc nạp kho thay đổi, chạy lại phân cụm trước khi hiển thị kết quả mới.
+
+## UC8 — Logistic Regression
+
+UC8 dùng các báo cáo COVID-19 năm 2021 đã khử trùng lặp. Nhãn dương có ít nhất
+một dấu `Y` ở `HOSPITAL`, `X_STAY`, `L_THREAT`, `DISABLE`, `DIED` hoặc
+`BIRTH_DEFECT`. Dữ liệu bổ sung từ VAERSDATA được đối chiếu theo mã báo cáo,
+ngày nhận và bốn cờ đã có trong kho. Model chỉ nhận tuổi theo nhóm, giới,
+hãng và nhóm liều vắc xin, khoảng khởi phát, và số thuật ngữ sau lọc. Các cờ
+kết cục, ngày nhập kho, số ngày nằm viện và văn bản báo cáo nằm ngoài đầu vào.
+Mốc khởi phát sau ngày nhận được chuyển thành chưa rõ. Nhóm 0–2 thuật ngữ
+là nhóm tham chiếu và bao gồm báo cáo còn 0 thuật ngữ sau khử dấu vết kết cục.
+
+Cài `requirements-uc8.txt` vào môi trường Python riêng. Đặt `compose_file`
+trỏ tới Compose của dashboard và `output_dir` là thư mục kết quả ngoài repo.
+Dùng ZIP 2021 cùng SHA-256 trong `docs/sources_landing.md`.
+
+```sh
+docker compose -f "$compose_file" exec -T api python - < analysis/export_uc8_cohort.py \
+  > "$output_dir/cohort.csv" 2> "$output_dir/export.json"
+python -m analysis.uc8_logistic fit "$output_dir/cohort.csv" "$vaers_zip" "$output_dir/run" \
+  --sha256 "$vaers_sha256" --export-metadata "$output_dir/export.json"
+python -m analysis.uc8_logistic predict "$output_dir/run/model.joblib" sample.csv scores.csv
+```
+
+CSV để chấm điểm có các cột `age_group,sex,manufacturer,dose,onset_days,symptom_count`.
+Dùng các mã nhóm của kho. Ví dụ nhóm tuổi `31-50`, giới `F`, hãng
+`PFIZER-BIONTECH`, liều `1`. `onset_days` có thể bỏ trống khi chưa rõ.
+`symptom_count` là số thuật ngữ còn lại sau lọc theo quy tắc trong tệp export.
+
+Train dùng tháng 1–6, validation tháng 7–9 và test tháng 10–12. Ngưỡng phân loại
+lấy từ F1 trên validation. `metrics.json` ghi nguồn, kết quả từng tập và ngưỡng.
+`odds_ratios.csv` và hình forest plot báo odds ratio hiệu chỉnh với KTC 95%
+robust HC0 từ tập train. File model giữ bộ mã hóa và hệ số, cùng ngưỡng đã chọn.
+Điểm đầu ra dùng để phân tích nhãn báo cáo VAERS. Ước tính nguy cơ ở người đã
+tiêm hoặc đánh giá quan hệ nhân quả cần dữ liệu khác.
+
+### Hiển thị UC8 trên dashboard bác sĩ
+
+`analysis.publish_uc8` chấm lại cohort bằng model đã lưu, xác nhận khớp ma trận
+nhầm lẫn của lần test và xuất một cặp `<version>.json` / `<version>.npz`.
+
+```sh
+python -m analysis.publish_uc8 "$output_dir/cohort.csv" "$vaers_zip" \
+  "$output_dir/run" "$output_dir/dashboard"
+```
+
+Đặt hai tệp cùng tên phiên bản vào `VAERS_UC8_DIR` của API (mặc định
+`api/.uc8/`) và chuyển `current.json` sang tệp JSON đó. Giữ phiên bản đã dùng
+để mở lại phạm vi hồ sơ cũ. API đối chiếu lô nguồn và số báo cáo của kho trước
+khi phục vụ. Dashboard dùng cờ VAERS ghi nhận để mở danh sách rà soát và dùng
+điểm model để kiểm định trên phần tập test khớp bộ lọc.
+
+### Giám sát theo kỳ và đăng ký phiên bản UC8
+
+Sau khi nạp, transform và kiểm tra chất lượng kho local, chạy
+`python -m scripts.capture_dashboard_snapshot`. Giữ snapshot của lần công bố
+trước để kiểm tra báo cáo vào kỳ, rời kỳ và đổi nội dung. Mã dòng nguồn được lưu
+cho VAERSDATA. Tập thuật ngữ triệu chứng và dữ liệu vắc xin được so bằng dấu vân
+tay của dữ liệu đã chuẩn hóa.
+
+Trong tab UC8, các tỷ trọng theo tháng dùng cùng một tập báo cáo. Chỉ số kiểm
+định dùng phần tập test khớp bộ lọc. Phân phối đầu vào được so với kỳ huấn
+luyện, trên cùng điều kiện lọc ngoài ngày nhận.
+
+Đề xuất của bác sĩ lưu phạm vi, phiên bản đang phục vụ và snapshot kho liên
+quan. Khi yêu cầu được chấp thuận, nhóm mô hình dùng quy trình `fit` ở trên
+để tạo một ứng viên, xuất gói bằng `analysis.publish_uc8` và chép hai tệp của
+phiên bản mới vào thư mục API. Đăng ký gói và kết quả kiểm định bằng lệnh:
+
+```sh
+python -m scripts.register_uc8_model "$output_dir/run/metrics.json" api/.uc8/ \
+  --request "$request_id"
+```
+
+Đăng ký ứng viên và duyệt ứng viên là hai bước riêng. Sau khi duyệt, màn
+quản trị cho phép đưa ứng viên vào sử dụng khi đối soát gói thành công và hai
+phiên bản dùng cùng tập kiểm định, gồm mã báo cáo, ngày nhận và nhãn. Thao tác
+khôi phục dùng phiên bản phục vụ liền trước. Nhật ký ghi người thực hiện, thời
+điểm và lý do. Giữ nguyên các tệp phiên bản đã đăng ký để tái lập kiểm định
+và cho phép khôi phục.

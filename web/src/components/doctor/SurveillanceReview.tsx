@@ -39,11 +39,17 @@ function scopeText(scope: ReviewScope) {
     scope.exclude_product && `Sản phẩm khác, loại báo cáo có ${scope.exclude_product}`,
     scope.co_symptom && `Đồng báo cáo ${symptomLabel(scope.co_symptom)}`,
     scope.onset_band && `Khởi phát ${scope.onset_band} ngày`,
+    scope.cluster_id && `Mã cụm triệu chứng ${scope.cluster_id}`,
+    scope.uc8_version && `Kết cục nghiêm trọng UC8 · ${scope.uc8_version}`,
   ].filter(Boolean).join(' · ');
 }
 
 function scopeLink(scope: ReviewScope) {
   const query = new URLSearchParams({ view: 'reports' });
+  if (scope.uc8_version) {
+    query.set('report_origin', 'analysis');
+    query.set('eda', 'UC8');
+  }
   Object.entries(scope).forEach(([key, value]) => {
     if (value != null) query.set(key, value);
   });
@@ -131,7 +137,7 @@ export function CreateReview({ scope, keys, signalId, signalMethod, onCreated }:
   const id = useRef<string>();
   return (
     <details className="surveillance-create">
-      <summary>{signalId ? 'Lập hồ sơ từ tín hiệu' : 'Lập hồ sơ rà soát'} · {fmtInt(keys.length)} báo cáo đã chọn</summary>
+      <summary>{signalId ? 'Lập hồ sơ từ tín hiệu' : scope.cluster_id ? 'Lập hồ sơ từ cụm triệu chứng' : scope.uc8_version ? 'Lập hồ sơ từ UC8' : 'Lập hồ sơ rà soát'} · {fmtInt(keys.length)} báo cáo đã chọn</summary>
       {signalId && <p className="muted">Hồ sơ sẽ lưu hai kỳ, số đếm và quy tắc đã đánh dấu nhóm này.</p>}
       <p className="muted">{scopeText(scope)}</p>
       <ReviewForm submitLabel="Lưu hồ sơ" onSave={async (form) => {
@@ -195,8 +201,11 @@ function SavedEvidence({ evidence }: { evidence: NonNullable<Review['evidence']>
   );
 }
 
-export function SavedReviews({ activeOnly, onActiveChange }: {
-  activeOnly: boolean; onActiveChange: (value: boolean) => void;
+export function SavedReviews({ activeOnly, onActiveChange, reportsLink, signalsLink }: {
+  activeOnly: boolean;
+  onActiveChange: (value: boolean) => void;
+  reportsLink: ReturnType<typeof scopeLink>;
+  signalsLink: ReturnType<typeof scopeLink>;
 }) {
   const [offset, setOffset] = useState(0);
   const [version, setVersion] = useState(0);
@@ -213,7 +222,17 @@ export function SavedReviews({ activeOnly, onActiveChange }: {
         </label>
       </div>
       {result.loading ? <p role="status">Đang tải hồ sơ…</p> : result.error ? <p className="error" role="alert">{result.error}</p> : <>
-        {!reviews.length && <p>{activeOnly ? 'Chưa có hồ sơ đang rà soát hoặc theo dõi tiếp.' : 'Chưa có hồ sơ trên trang này. Mở danh sách báo cáo để tạo hồ sơ.'}</p>}
+        {reviews.length === 0 && (offset > 0 ? <p>Trang này chưa có hồ sơ.</p> :
+          <div className="review-empty">
+            <h3>{activeOnly ? 'Chưa có hồ sơ đang xử lý' : 'Chưa có hồ sơ rà soát'}</h3>
+            <p className="muted">{activeOnly ? 'Xem tất cả để tìm hồ sơ mới hoặc đã đóng.' :
+              'Chọn một tín hiệu hoặc mở danh sách báo cáo VAERS. Sau khi chọn các báo cáo cần giữ, bấm Lập hồ sơ rà soát.'}</p>
+            <div className="surveillance-actions">
+              {activeOnly ? <button type="button" className="btn-primary" onClick={() => onActiveChange(false)}>Xem tất cả hồ sơ</button> :
+                <><Link className="btn-primary" to={signalsLink}>Xem tín hiệu</Link>
+                  <Link className="btn-ghost" to={reportsLink}>Mở báo cáo VAERS</Link></>}
+            </div>
+          </div>)}
         {reviews.slice(0, 20).map((r) => (
           <article key={r.id} className="saved-review">
             <div className="surveillance-section-head dossier-head">

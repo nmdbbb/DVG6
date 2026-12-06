@@ -1,5 +1,6 @@
 """Read-only VAERS surveillance of deduplicated reports."""
 
+from calendar import monthrange
 from dataclasses import replace
 from datetime import timedelta
 
@@ -10,7 +11,18 @@ from api.deps import get_conn, require_role
 from api.routers.explore import _periods as resolve_periods
 from api.schemas.common import Envelope, envelope
 from api.schemas.review import OnsetBand
-from api.schemas.surveillance import GroupBy, GroupCount, ReportDetail, ReportPage, Surveillance
+from api.schemas.surveillance import (
+    ComparisonGroup,
+    GroupBy,
+    GroupCount,
+    OverviewComparison,
+    ReportDetail,
+    ReportPage,
+    Surveillance,
+)
+from api.schemas.symptom_clusters import ClusterId, SymptomClusterPage
+from api.schemas.uc8 import UC8ContributorPage, UC8Feature, UC8Monitoring, UC8Overview, UC8Version
+from api.services import uc8, uc8_monitor
 from api.services.query import (
     OUTCOME_COLUMN,
     REPORT_TRAITS,
@@ -20,25 +32,29 @@ from api.services.query import (
     latest_as_of,
     predicates,
     run_cached,
+    serious_flag,
     vaccine_clauses,
     vaccine_relation,
     where_sql,
 )
-from api.services.review_scope import detail_predicates, get_report_detail
+from api.services.review_scope import (
+    detail_predicates,
+    get_report_detail,
+    restrict_to_cluster,
+    restrict_to_uc8,
+)
+from api.services.symptom_clusters import summarize
 
 router = APIRouter(
-    prefix="/surveillance",
-    tags=["surveillance"],
+    prefix="/surveillance", tags=["surveillance"],
     dependencies=[Depends(require_role("doctor", "admin"))],
 )
 
 MART = "analytics.mart_report"
-SERIOUS = "(r.hospital or r.life_threatening or r.disabled or r.died)"
+SERIOUS = serious_flag("r")
 VACCINE_GROUPS = ("manufacturer", "product", "vaccine_type", "dose_series", "lot")
 GROUP_COLUMNS = {
-    "age_group": "r.age_group",
-    "sex": "r.sex",
-    "state_code": "t.state_code",
+    "age_group": "r.age_group", "sex": "r.sex", "state_code": "t.state_code",
     **{key: f"v.{key}" for key in VACCINE_GROUPS},
 }
 
@@ -57,39 +73,59 @@ def _range(f: Filters) -> dict:
     return {"start": f.recv_from, "end": f.recv_to}
 
 
-def _weekly(conn: Connection, f: Filters) -> tuple[list[dict], int, list[dict]]:
+def _previous_scope(f: Filters, per: dict) -> Filters | None:
+    if per["dmin"] <= per["prev_from"] and per["cur_to"] <= per["dmax"]:
+        return replace(f, recv_from=per["prev_from"], recv_to=per["prev_to"])
+    return None
+
+
+def _bucket_rows(f: Filters, per: dict, indexed: dict, *, monthly: bool) -> list[dict]:
+    start = f.recv_from
+    cursor = start.replace(day=1) if monthly else start - timedelta(days=start.weekday())
+    buckets = []
+    while cursor <= f.recv_to:
+        length = monthrange(cursor.year, cursor.month)[1] if monthly else 7
+        last = cursor + timedelta(days=length - 1)
+        lower = max(start, cursor)
+        upper = min(last, f.recv_to)
+        covered = lower <= per["dmax"] and upper >= per["dmin"]
+        buckets.append({
+            "start": lower,
+            "end": upper,
+            "reports": indexed.get(cursor, 0) if covered else None,
+            "partial": lower > cursor or upper < last or lower < per["dmin"] or upper > per["dmax"],
+        })
+        cursor = last + timedelta(days=1)
+    return buckets
+
+
+def _trend_and_counts(conn: Connection, f: Filters, per: dict) -> dict:
     clauses, params = predicates(f, "r", symptom_filters_cohort=True)
     columns = ", ".join(
         f"count(*) filter (where r.{column}) as {outcome}"
         for outcome, column in OUTCOME_COLUMN.items()
     )
-    rows = fetch_rows(
-        conn,
-        f"""
-        select date_trunc('week', r.recvdate)::date as week, count(*) as reports,
-               count(*) filter (where {SERIOUS}) as serious, {columns}
-        from {MART} r{where_sql(clauses)}
-        group by 1 order by 1
-        """,
-        params,
-    )
-    indexed = {r["week"]: r["reports"] for r in rows}
-    monday = f.recv_from - timedelta(days=f.recv_from.weekday())
-    weeks = []
-    while monday <= f.recv_to:
-        weeks.append(
-            {
-                "start": max(monday, f.recv_from),
-                "end": min(monday + timedelta(days=6), f.recv_to),
-                "reports": indexed.get(monday, 0),
-            }
+    rows = fetch_rows(conn, f"""
+        with grouped as (
+            select date_trunc('week', r.recvdate)::date as week,
+                   r.recv_month::date as month, count(*) as reports,
+                   count(*) filter (where {SERIOUS}) as serious, {columns}
+            from {MART} r{where_sql(clauses)}
+            group by grouping sets ((date_trunc('week', r.recvdate)::date), (r.recv_month::date))
         )
-        monday += timedelta(days=7)
-    serious = sum(r["serious"] for r in rows)
-    outcomes = [
-        {"outcome": outcome, "reports": sum(r[outcome] for r in rows)} for outcome in OUTCOME_COLUMN
-    ]
-    return weeks, serious, outcomes
+        select * from grouped
+    """, params)
+    weeks = {row["week"]: row["reports"] for row in rows if row["week"] is not None}
+    months = {row["month"]: row["reports"] for row in rows if row["month"] is not None}
+    totals = [row for row in rows if row["week"] is not None]
+    return {
+        "weeks": _bucket_rows(f, per, weeks, monthly=False),
+        "months": _bucket_rows(f, per, months, monthly=True),
+        "reports": sum(weeks.values()),
+        "serious": sum(row["serious"] for row in totals),
+        "outcomes": [{"outcome": name, "reports": sum(row[name] for row in totals)}
+                     for name in OUTCOME_COLUMN],
+    }
 
 
 def _frequency(conn: Connection, f: Filters, previous: Filters | None) -> list[dict]:
@@ -114,65 +150,83 @@ def _frequency(conn: Connection, f: Filters, previous: Filters | None) -> list[d
         clauses, params = predicates(previous, "s")
         clauses.append("s.symptom = any(:terms)")
         params["terms"] = [r["symptom"] for r in current]
-        counts = dict(
-            conn.execute(
-                text(
-                    f"""
+        counts = dict(conn.execute(text(f"""
             select s.symptom, count(*)
             from analytics.mart_report_symptom s{where_sql(clauses)}
             group by 1
-        """
-                ),
-                params,
-            ).all()
-        )
-    return [{**r, "previous": counts.get(r["symptom"], 0) if previous else None} for r in current]
+        """), params).all())
+    return [
+        {**r, "previous": counts.get(r["symptom"], 0) if previous else None}
+        for r in current
+    ]
 
 
 def _dashboard(conn: Connection, f: Filters) -> dict:
     per = _periods(conn, f)
     if not per:
         return dict(
-            current=_range(f),
-            previous=None,
-            data_min=None,
-            data_max=None,
-            reports=0,
-            previous_reports=None,
-            serious=0,
-            weeks=[],
-            frequency=[],
-            outcomes=[],
+            current=_range(f), previous=None, data_min=None, data_max=None,
+            reports=0, previous_reports=None, previous_serious=None, serious=0,
+            weeks=[], months=[], frequency=[], outcomes=[],
         )
     f = _scope(f, per)
-    previous = None
-    previous_reports = None
-    if per["dmin"] <= per["prev_from"] and per["cur_to"] <= per["dmax"]:
-        previous = replace(f, recv_from=per["prev_from"], recv_to=per["prev_to"])
+    previous = _previous_scope(f, per)
+    previous_counts = None
+    if previous:
         clauses, params = predicates(previous, "r", symptom_filters_cohort=True)
-        previous_reports = conn.execute(
-            text(f"select count(*) from {MART} r{where_sql(clauses)}"), params
-        ).scalar_one()
-    weeks, serious, outcomes = _weekly(conn, f)
-    return dict(
-        current=_range(f),
-        previous=_range(previous) if previous else None,
-        data_min=per["dmin"],
-        data_max=per["dmax"],
-        reports=sum(w["reports"] for w in weeks),
-        previous_reports=previous_reports,
-        serious=serious,
-        weeks=weeks,
-        frequency=_frequency(conn, f, previous),
-        outcomes=outcomes,
-    )
+        previous_counts = conn.execute(text(f"""
+            select count(*) as reports, count(*) filter (where {SERIOUS}) as serious
+            from {MART} r{where_sql(clauses)}
+        """), params).mappings().one()
+    return {
+        "current": _range(f), "previous": _range(previous) if previous else None,
+        "data_min": per["dmin"], "data_max": per["dmax"],
+        "previous_reports": previous_counts["reports"] if previous_counts else None,
+        "previous_serious": previous_counts["serious"] if previous_counts else None,
+        "frequency": _frequency(conn, f, previous),
+        **_trend_and_counts(conn, f, per),
+    }
 
 
 @router.get("/overview", response_model=Envelope[Surveillance])
 def overview(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn)):
+    conn.execute(text("set transaction isolation level repeatable read, read only"))
     conn.execute(text("set local max_parallel_workers_per_gather = 0"))
     rows, as_of = run_cached(conn, "surveillance-overview", f, {}, lambda: _dashboard(conn, f))
     return envelope(rows, MART, as_of)
+
+
+def _compare(conn: Connection, f: Filters, group_by: ComparisonGroup) -> dict:
+    per = _periods(conn, f)
+    if not per:
+        return {"current": _range(f), "previous": None, "groups": []}
+    f = _scope(f, per)
+    previous = _previous_scope(f, per)
+    if not previous:
+        return {"current": _range(f), "previous": None, "groups": []}
+    paired = replace(f, recv_from=previous.recv_from)
+    clauses, params = predicates(paired, "r", symptom_filters_cohort=True)
+    params["split"] = f.recv_from
+    rows = fetch_rows(conn, f"""
+        select {GROUP_COLUMNS[group_by]} as value,
+               count(*) filter (where r.recvdate >= :split) as current_reports,
+               count(*) filter (where r.recvdate < :split) as previous_reports,
+               count(*) filter (where r.recvdate >= :split and {SERIOUS}) as current_serious,
+               count(*) filter (where r.recvdate < :split and {SERIOUS}) as previous_serious
+        from {MART} r{where_sql(clauses)}
+        group by 1 order by 1
+    """, params)
+    return {"current": _range(f), "previous": _range(previous), "groups": rows}
+
+
+@router.get("/overview/changes", response_model=Envelope[OverviewComparison])
+def overview_changes(group_by: ComparisonGroup = "age_group", f: Filters = Depends(get_filters),
+                     conn: Connection = Depends(get_conn)):
+    conn.execute(text("set transaction isolation level repeatable read, read only"))
+    conn.execute(text("set local max_parallel_workers_per_gather = 0"))
+    data, as_of = run_cached(conn, "surveillance-overview-changes", f, {"group_by": group_by},
+                             lambda: _compare(conn, f, group_by))
+    return envelope(data, MART, as_of)
 
 
 def _groups(conn: Connection, f: Filters, group_by: GroupBy) -> list[dict]:
@@ -197,17 +251,13 @@ def _groups(conn: Connection, f: Filters, group_by: GroupBy) -> list[dict]:
     elif group_by == "state_code":
         join = f"join {REPORT_TRAITS} t on t.report_key = r.report_key"
     limit = 60 if group_by == "state_code" else 20
-    return fetch_rows(
-        conn,
-        f"""
+    return fetch_rows(conn, f"""
         select {GROUP_COLUMNS[group_by]} as value,
                count(distinct r.report_key) filter (where {membership}) as reports,
                count(distinct r.report_key) as denominator
         from {MART} r {join}{where_sql(clauses)}
         group by 1 order by 2 desc, 1 limit {limit}
-    """,
-        params,
-    )
+    """, params)
 
 
 @router.get("/groups", response_model=Envelope[list[GroupCount]])
@@ -223,11 +273,58 @@ def groups(
     return envelope(data, MART, as_of)
 
 
+@router.get("/symptom-clusters", response_model=Envelope[SymptomClusterPage])
+def symptom_clusters(
+    focus: ClusterId | None = None,
+    f: Filters = Depends(get_filters),
+    conn: Connection = Depends(get_conn),
+):
+    conn.execute(text("set transaction isolation level repeatable read, read only"))
+    conn.execute(text("set local max_parallel_workers_per_gather = 0"))
+    return envelope(summarize(conn, f, focus), "analytics.mart_report_symptom", latest_as_of(conn))
+
+
+@router.get("/uc8", response_model=Envelope[UC8Overview])
+def uc8_overview(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn)):
+    conn.execute(text("set transaction isolation level repeatable read, read only"))
+    conn.execute(text("set local max_parallel_workers_per_gather = 0"))
+    snapshot = uc8.load(conn)
+    data, as_of = run_cached(conn, "surveillance-uc8", f, {"version": snapshot.metadata["version"]},
+                             lambda: uc8.summarize(conn, snapshot, f))
+    return envelope(data, "UC8 · VAERS", as_of)
+
+
+@router.get("/uc8/monitoring", response_model=Envelope[UC8Monitoring])
+def uc8_monitoring(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn)):
+    conn.execute(text("set transaction isolation level repeatable read, read only"))
+    conn.execute(text("set local max_parallel_workers_per_gather = 0"))
+    snapshot = uc8.load(conn)
+    data, as_of = run_cached(
+        conn, "surveillance-uc8-monitoring", f, {"version": snapshot.metadata["version"]},
+        lambda: uc8_monitor.summarize_monitor(conn, snapshot, f),
+    )
+    return envelope(data, "UC8 · VAERS", as_of)
+
+
+@router.get("/uc8/monitoring/contributors", response_model=Envelope[UC8ContributorPage])
+def uc8_monitoring_contributors(
+    version: UC8Version, feature: UC8Feature, value: str = Query(max_length=100),
+    page: int = Query(1, ge=1, le=100_000), f: Filters = Depends(get_filters),
+    conn: Connection = Depends(get_conn),
+):
+    conn.execute(text("set transaction isolation level repeatable read, read only"))
+    snapshot = uc8.load(conn, version)
+    return envelope(uc8_monitor.contributors(conn, snapshot, f, feature, value, page),
+                    "UC8 · VAERS", latest_as_of(conn))
+
+
 @router.get("/reports", response_model=Envelope[ReportPage])
 def reports(
     page: int = Query(1, ge=1, le=100_000),
     f: Filters = Depends(get_filters),
     detail: tuple[str | None, OnsetBand | None] = Depends(get_report_detail),
+    cluster_id: ClusterId | None = None,
+    uc8_version: UC8Version | None = None,
     conn: Connection = Depends(get_conn),
 ):
     conn.execute(text("set transaction isolation level repeatable read, read only"))
@@ -237,15 +334,19 @@ def reports(
     if not per:
         return envelope(dict(current=_range(f), total=0, rows=[]), MART, as_of)
     f = _scope(f, per)
-    clauses, params = detail_predicates(f, *detail)
+    if cluster_id and uc8_version:
+        raise HTTPException(422, "Chọn phạm vi từ một nguồn rà soát.")
+    snapshot = uc8.load(conn, uc8_version) if uc8_version else None
+    clauses, params = detail_predicates(f, *detail, uc8_scope=snapshot is not None)
+    restrict_to_cluster(conn, clauses, params, cluster_id)
+    if snapshot:
+        restrict_to_uc8(snapshot, f, clauses, params)
     scope = where_sql(clauses)
     total = conn.execute(text(f"select count(*) from {MART} r{scope}"), params).scalar_one()
     flag_values = ", ".join(
         f"case when r.{column} then '{outcome}' end" for outcome, column in OUTCOME_COLUMN.items()
     )
-    rows = fetch_rows(
-        conn,
-        f"""
+    rows = fetch_rows(conn, f"""
         with selected as materialized (
             select r.report_key, r.recvdate, r.age_group, r.sex, r.age_yrs, r.numdays,
                    array_remove(array[{flag_values}], null) as outcomes
@@ -258,10 +359,12 @@ def reports(
                array(select distinct v.product from analytics.mart_report_vaccine v
                      where v.report_key = r.report_key order by v.product) as vaccines
         from selected r order by r.recvdate desc, r.report_key desc
-    """,
-        {**params, "skip": (page - 1) * 25},
-    )
+    """, {**params, "skip": (page - 1) * 25})
+    if snapshot:
+        for row, flags in zip(rows, snapshot.flags_for([item["report_key"] for item in rows]), strict=True):
+            row["uc8_flags"] = flags
     return envelope(dict(current=_range(f), total=total, rows=rows), MART, as_of)
+
 
 
 @router.get("/reports/{report_key}", response_model=Envelope[ReportDetail])
@@ -274,20 +377,14 @@ def report_detail(
     conn.execute(text("set local max_parallel_workers_per_gather = 0"))
     if not conn.execute(text("select to_regclass(:name)"), {"name": source}).scalar():
         raise HTTPException(503, "Chi tiết nguồn VAERS chưa được nạp vào kho.")
-    row = (
-        conn.execute(
-            text(
-                f"""
+    row = conn.execute(
+        text(f"""
             select report_key, source_id, vax_date, onset_date, hospdays, narrative,
                    lab_data, recovery_code, has_source_report, vaccines
             from {source} where report_key = :key
-        """
-            ),
-            {"key": report_key},
-        )
-        .mappings()
-        .first()
-    )
+        """),
+        {"key": report_key},
+    ).mappings().first()
     if row is None:
         raise HTTPException(404, "Không tìm thấy mã báo cáo trong kho VAERS hiện hành.")
     response.headers["Cache-Control"] = "private, no-store"

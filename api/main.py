@@ -20,6 +20,7 @@ from api.routers import (
     craft,
     doctor,
     doctor_analytics,
+    doctor_monitoring,
     eda,
     explore,
     meta,
@@ -53,6 +54,7 @@ app.include_router(analysis.router)
 app.include_router(doctor.router)
 app.include_router(surveillance.router)
 app.include_router(doctor_analytics.router)
+app.include_router(doctor_monitoring.router)
 app.include_router(review.router)
 app.include_router(admin.router)
 app.include_router(chat.router)

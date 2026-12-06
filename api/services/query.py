@@ -102,21 +102,8 @@ def get_filters(
     if product and exclude_product:
         raise HTTPException(422, "Chọn một sản phẩm hoặc nhóm sản phẩm đối chiếu.")
     return Filters(
-        recv_from,
-        recv_to,
-        manufacturer,
-        product,
-        age_group,
-        sex,
-        symptom,
-        outcome,
-        vaccine_type,
-        dose_series,
-        lot,
-        state_code,
-        severity,
-        recovery,
-        exclude_product,
+        recv_from, recv_to, manufacturer, product, age_group, sex, symptom, outcome,
+        vaccine_type, dose_series, lot, state_code, severity, recovery, exclude_product,
     )
 
 
@@ -126,23 +113,17 @@ def vaccine_clauses(f: Filters, alias: str) -> tuple[list[str], dict]:
 
 
 def vaccine_relation(f: Filters, group: str | None = None) -> str:
-    details = (
-        f.vaccine_type,
-        f.dose_series,
-        f.lot,
-        group in ("vaccine_type", "dose_series", "lot"),
-    )
+    details = (f.vaccine_type, f.dose_series, f.lot, group in ("vaccine_type", "dose_series", "lot"))
     return VACCINE_TRAITS if any(details) else VACCINE_MART
 
 
 def known_product(alias: str) -> str:
-    return (
-        f"upper({alias}.product) <> 'UNKNOWN' and strpos(upper({alias}.product), '(UNKNOWN)') = 0"
-    )
+    return f"upper({alias}.product) <> 'UNKNOWN' and strpos(upper({alias}.product), '(UNKNOWN)') = 0"
 
 
 def serious_flag(alias: str) -> str:
     return f"({alias}.hospital or {alias}.life_threatening or {alias}.disabled or {alias}.died)"
+
 
 
 def predicates(
@@ -165,23 +146,15 @@ def predicates(
     if conditions or f.exclude_product:
         where.append(
             f"exists (select 1 from {vaccine_relation(f)} v where "
-            + " and ".join(
-                [
-                    f"v.report_key = {alias}.report_key",
-                    *conditions,
-                    *([known_product("v")] if f.exclude_product else []),
-                ]
-            )
-            + ")"
+            + " and ".join([f"v.report_key = {alias}.report_key", *conditions,
+                            *([known_product("v")] if f.exclude_product else [])]) + ")"
         )
         p.update(vaccine_params)
     if f.exclude_product:
         where.append(
             f"not exists (select 1 from {vaccine_relation(f)} v where "
-            + " and ".join(
-                [f"v.report_key = {alias}.report_key", *conditions, "v.product = :exclude_product"]
-            )
-            + ")"
+            + " and ".join([f"v.report_key = {alias}.report_key", *conditions,
+                            "v.product = :exclude_product"]) + ")"
         )
         p["exclude_product"] = f.exclude_product
     traits = {key: getattr(f, key) for key in ("state_code", "recovery") if getattr(f, key)}
@@ -192,9 +165,7 @@ def predicates(
         )
         p.update(traits)
     if f.severity:
-        where.append(
-            serious_flag(alias) if f.severity == "serious" else f"not {serious_flag(alias)}"
-        )
+        where.append(serious_flag(alias) if f.severity == "serious" else f"not {serious_flag(alias)}")
     if f.age_group:
         where.append(f"{alias}.age_group = :age_group")
         p["age_group"] = f.age_group

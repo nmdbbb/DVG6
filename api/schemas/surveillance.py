@@ -4,24 +4,17 @@ from typing import Literal
 from pydantic import BaseModel
 
 from api.schemas.explore import DateRange
+from api.schemas.uc8 import UC8Flag
 from api.services.query import Outcome
 
-GroupBy = Literal[
-    "age_group",
-    "sex",
-    "manufacturer",
-    "product",
-    "state_code",
-    "vaccine_type",
-    "dose_series",
-    "lot",
-]
+GroupBy = Literal["age_group", "sex", "manufacturer", "product", "state_code", "vaccine_type", "dose_series", "lot"]
 
 
-class Week(BaseModel):
+class ReportBucket(BaseModel):
     start: date
     end: date
-    reports: int
+    reports: int | None
+    partial: bool
 
 
 class Frequency(BaseModel):
@@ -42,10 +35,29 @@ class Surveillance(BaseModel):
     data_max: date | None
     reports: int
     previous_reports: int | None
+    previous_serious: int | None
     serious: int
-    weeks: list[Week]
+    months: list[ReportBucket]
+    weeks: list[ReportBucket]
     frequency: list[Frequency]
     outcomes: list[OutcomeCount]
+
+
+ComparisonGroup = Literal["age_group", "sex"]
+
+
+class ComparisonRow(BaseModel):
+    value: str
+    current_reports: int
+    previous_reports: int
+    current_serious: int
+    previous_serious: int
+
+
+class OverviewComparison(BaseModel):
+    current: DateRange
+    previous: DateRange | None
+    groups: list[ComparisonRow]
 
 
 class GroupCount(BaseModel):
@@ -62,6 +74,7 @@ class Report(BaseModel):
     age_yrs: float | None
     numdays: int | None
     outcomes: list[Outcome]
+    uc8_flags: list[UC8Flag] | None = None
     symptoms: list[str]
     vaccines: list[str]
 

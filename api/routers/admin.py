@@ -34,8 +34,10 @@ from api.schemas.admin import (
 )
 from api.schemas.auth import CurrentUser
 from api.schemas.common import Envelope, envelope
+from api.services import uc8
 from api.services.ops import batch_rows, layer_rows, quality_run_rows
 from api.services.query import fetch_rows, latest_as_of
+from api.services.uc8_release import TARGET as UC8_TARGET
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_role("admin"))])
 
@@ -569,7 +571,7 @@ def model_shift(
         )
         order by s.current_window desc, s.psi desc, s.feature
         """,
-        {"mv": model_version},
+        {"mv": model_version or uc8.released_version(conn)},
     )
     return envelope(rows, "analytics.model_shift")
 
@@ -611,7 +613,13 @@ def model_registry(conn: Connection = Depends(get_conn)):
     )
     decisions = {d["model_version"]: d for d in _decisions(conn)}
     out = []
+    release = uc8.released_version(conn)
     for m in models:
+        if release and m["target"] == UC8_TARGET:
+            status = "active" if m["model_version"] == release else m["status"]
+            if status == "active" and m["model_version"] != release:
+                status = "retired"
+            m = {**m, "status": status}
         out.append(
             {
                 **m,

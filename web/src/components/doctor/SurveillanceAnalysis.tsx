@@ -11,6 +11,7 @@ import { EdaTab } from '../explore/EdaComparison';
 import { ExtraEdaTab, isExtraWorkflow } from '../explore/ExtraEda';
 import { type PageQuery, useExplore, useExploreApi } from '../explore/context';
 import { CohortProfile } from './SurveillanceAnalytics';
+import { UC8Outcomes } from './UC8Outcomes';
 
 const EXTRA_GROUPS = ['state_code', 'vaccine_type', 'lot'] as const;
 type ExtraGroup = (typeof EXTRA_GROUPS)[number];
@@ -133,7 +134,7 @@ export function SurveillanceAnalysis() {
   const { q, params, setParam } = useExplore();
   const item = activeQuestion(params);
   const allOutcomes = params.get('outcome_level') === 'total';
-  const crossLink = (workflow: 'A11' | 'A12', group?: 'manufacturer') => {
+  const crossLink = (workflow: 'A11' | 'A12' | 'UC8', group?: 'manufacturer') => {
     const next = new URLSearchParams(params);
     next.set('eda', workflow);
     if (group) next.set('eda_group', group);
@@ -156,10 +157,12 @@ export function SurveillanceAnalysis() {
         <option value="total">Toàn nhóm đang lọc</option>
       </select>
     </label>}
+    {item.id === 'A10' && <p><Link to={crossLink('UC8')}>Xem các yếu tố liên quan đến kết cục nghiêm trọng</Link></p>}
     {item.id === 'A7' && <p><Link to={crossLink('A12', 'manufacturer')}>Xem tỷ trọng biến cố theo hãng</Link></p>}
     {item.id === 'A5' && <p><Link to={crossLink('A11')}>Xem các cặp triệu chứng</Link></p>}
     <ErrorBoundary key={item.id} title={item.label}>
-      {item.id === 'A10' && allOutcomes ? q && <OutcomeTotals key={JSON.stringify(q)} /> :
+      {item.id === 'UC8' ? q && <UC8Outcomes key={JSON.stringify(q)} query={q} /> :
+        item.id === 'A10' && allOutcomes ? q && <OutcomeTotals key={JSON.stringify(q)} /> :
         isExtraWorkflow(item.id) ? <ExtraEdaTab workflow={item.id} surveillance /> :
         <EdaTab workflow={item.id} surveillance />}
       {item.id === 'A10' && <SeverityDetails />}
