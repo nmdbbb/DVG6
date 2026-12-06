@@ -95,6 +95,8 @@ services:
       CHAT_TIMEOUT_SECONDS: ${CHAT_TIMEOUT_SECONDS:-120}
       VAERS_CLUSTER_WORKER_URL: ${VAERS_CLUSTER_WORKER_URL:-}
       VAERS_CLUSTER_WORKER_TOKEN: ${VAERS_CLUSTER_WORKER_TOKEN:-}
+      VAERS_UC8_WORKER_URL: ${VAERS_UC8_WORKER_URL:-}
+      VAERS_UC8_WORKER_TOKEN: ${VAERS_UC8_WORKER_TOKEN:-}
     # Linux không có host.docker.internal sẵn; Docker Desktop (Windows/Mac) đã có và bỏ qua dòng này.
     extra_hosts:
       - "host.docker.internal:host-gateway"

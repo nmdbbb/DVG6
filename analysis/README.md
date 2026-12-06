@@ -357,3 +357,40 @@ phiên bản dùng cùng tập kiểm định, gồm mã báo cáo, ngày nhận
 khôi phục dùng phiên bản phục vụ liền trước. Nhật ký ghi người thực hiện, thời
 điểm và lý do. Giữ nguyên các tệp phiên bản đã đăng ký để tái lập kiểm định
 và cho phép khôi phục.
+
+### API suy luận Logistic Regression UC8
+
+`POST /surveillance/uc8/predict` chấm một báo cáo theo phiên bản UC8 đang
+phục vụ. Đăng nhập dashboard bằng vai trò bác sĩ hoặc quản trị để lấy Bearer
+token. Ví dụ nội dung JSON:
+
+```json
+{
+  "age_group": "31-50",
+  "sex": "F",
+  "manufacturer": "PFIZER-BIONTECH",
+  "dose": "1",
+  "onset_days": 1,
+  "symptom_count": 4
+}
+```
+
+Dùng mã nhóm đã học của mô hình. `symptom_count` là số thuật ngữ MedDRA
+sau bước lọc dấu vết kết cục như trong tập huấn luyện. Các giá trị không có
+trong nhóm tuổi, giới, hãng hoặc liều mà phiên bản hỗ trợ trả HTTP 422.
+Kết quả gồm phiên bản, điểm, ngưỡng và nhãn dự đoán của cờ nghiêm trọng được
+ghi trong báo cáo VAERS.
+
+Repo cung cấp mô hình đã huấn luyện tại [models/uc8/dffb1e32d4f17b4d.joblib](../models/uc8/dffb1e32d4f17b4d.joblib). Đặt mỗi tệp mô hình tin cậy vào thư mục worker với tên `<version>.joblib`.
+Worker dùng chung hàm chấm điểm với script huấn luyện và chạy bằng CPU:
+
+```sh
+export VAERS_UC8_MODEL_DIR="$PWD/models/uc8"
+python -m uvicorn api.uc8_worker:app --host 127.0.0.1 --port 18076
+```
+
+Đặt `VAERS_UC8_WORKER_TOKEN` (ít nhất 32 ký tự) cùng giá trị cho hai dịch
+vụ và đặt `VAERS_UC8_WORKER_URL` cho API dashboard. Với hai tiến trình
+trên cùng mạng host, URL worker là `http://127.0.0.1:18076`. Trước khi đưa
+một phiên bản UC8 mới vào sử dụng, đặt cả tệp mô hình của phiên bản mới ở
+worker và gói kết quả kiểm định ở API dashboard.

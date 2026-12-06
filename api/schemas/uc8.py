@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 UC8Version = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
 UC8Flag = Literal["HOSPITAL", "L_THREAT", "DISABLE", "DIED", "X_STAY", "BIRTH_DEFECT"]
@@ -122,3 +122,36 @@ class UC8Contributor(BaseModel):
 class UC8ContributorPage(BaseModel):
     total: int
     reports: list[UC8Contributor]
+
+
+UC8Category = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class UC8PredictionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    age_group: UC8Category = "UNKNOWN"
+    sex: UC8Category = "UNKNOWN"
+    manufacturer: UC8Category
+    dose: UC8Category = "UNKNOWN"
+    onset_days: int | None = Field(
+        default=None,
+        ge=0,
+        description="Số ngày từ tiêm đến khởi phát. Bỏ trống khi chưa rõ.",
+    )
+    symptom_count: int = Field(
+        ge=0,
+        description="Số thuật ngữ MedDRA còn lại sau khi lọc các thuật ngữ nêu trực tiếp kết cục.",
+    )
+
+
+class UC8WorkerRequest(UC8PredictionRequest):
+    version: UC8Version
+
+
+class UC8Prediction(BaseModel):
+    version: UC8Version
+    target: Literal["recorded_serious_outcome_flag"] = "recorded_serious_outcome_flag"
+    score: float = Field(ge=0, le=1)
+    threshold: float = Field(ge=0, le=1)
+    predicted_serious_flag: bool

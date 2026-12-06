@@ -26,7 +26,15 @@ from api.schemas.symptom_clusters import (
     ClusterPredictionRequest,
     SymptomClusterPage,
 )
-from api.schemas.uc8 import UC8ContributorPage, UC8Feature, UC8Monitoring, UC8Overview, UC8Version
+from api.schemas.uc8 import (
+    UC8ContributorPage,
+    UC8Feature,
+    UC8Monitoring,
+    UC8Overview,
+    UC8Prediction,
+    UC8PredictionRequest,
+    UC8Version,
+)
 from api.services import uc8, uc8_monitor
 from api.services.cluster_prediction import predict_cluster
 from api.services.query import (
@@ -50,6 +58,7 @@ from api.services.review_scope import (
     restrict_to_uc8,
 )
 from api.services.symptom_clusters import summarize
+from api.services.uc8_prediction import predict_uc8
 
 router = APIRouter(
     prefix="/surveillance", tags=["surveillance"],
@@ -304,6 +313,12 @@ def uc8_overview(f: Filters = Depends(get_filters), conn: Connection = Depends(g
     data, as_of = run_cached(conn, "surveillance-uc8", f, {"version": snapshot.metadata["version"]},
                              lambda: uc8.summarize(conn, snapshot, f))
     return envelope(data, "UC8 · VAERS", as_of)
+
+
+@router.post("/uc8/predict", response_model=Envelope[UC8Prediction])
+def predict_serious_flag(body: UC8PredictionRequest, conn: Connection = Depends(get_conn)):
+    prediction = predict_uc8(conn, body)
+    return envelope(prediction, "UC8 · Logistic Regression · VAERS")
 
 
 @router.get("/uc8/monitoring", response_model=Envelope[UC8Monitoring])
