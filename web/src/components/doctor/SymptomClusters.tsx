@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiGet } from '../../api/client';
+import { ApiError, apiGet } from '../../api/client';
 import type { components } from '../../api/schema';
 import type { SharedQuery } from '../../lib/exploreFilters';
 import { fmtPctPts, fmtRange, valueLabel } from '../../lib/exploreLabels';
@@ -8,6 +8,8 @@ import { fmtInt } from '../../lib/format';
 import { symptomDisplayName } from '../../lib/symptom_vi';
 import { useApi } from '../../lib/useApi';
 import { SymptomClusterMap } from './SymptomClusterMap';
+import { Info } from '../Info';
+import { CLUSTER_TERM_INFO } from '../../lib/termLabels';
 
 type Cluster = components['schemas']['SymptomCluster'];
 type Detail = components['schemas']['ClusterDetail'];
@@ -41,7 +43,7 @@ function MetricBar({ n, total, scale = total, reference = false }: {
   </div>;
 }
 
-function CohortSummary({ result, onResetDates }: { result: ClusterPage; onResetDates: () => void }) {
+function CohortSummary({ result }: { result: ClusterPage }) {
   const total = result.current.reports;
   const assigned = result.clusters.filter(({ number }) => number > 0);
   const counts = [
@@ -69,11 +71,6 @@ function CohortSummary({ result, onResetDates }: { result: ClusterPage; onResetD
       <dd><strong>{fmtInt(group.count)}</strong><span>{share(group.count, total)}</span></dd>
       <dd className="cluster-caption">{group.description}</dd>
     </div>)}</dl>
-    {(result.current.start < result.pilot.start || result.current.end > result.pilot.end) &&
-      <div className="cluster-window-note">
-        <p className="cluster-copy">Mẫu thử chỉ bao phủ {fmtRange(result.pilot.start, result.pilot.end)}.</p>
-        <button className="btn-ghost" type="button" onClick={onResetDates}>Về kỳ thử nghiệm</button>
-      </div>}
   </details>;
 }
 
@@ -92,7 +89,7 @@ function ClusterList({ result, focus, onSelect }: {
     {ranked.length > 0 ? <>
       <div className="surveillance-table-scroll">
         <table className="cluster-table" aria-label="Danh sách cụm triệu chứng">
-          <thead><tr><th scope="col">Cụm và thuật ngữ đặc trưng</th><th scope="col">Kỳ đang xem</th>
+          <thead><tr><th scope="col">Cụm và thuật ngữ MedDRA đặc trưng<Info text={CLUSTER_TERM_INFO} /></th><th scope="col">Kỳ đang xem</th>
             {previous && <th scope="col">Kỳ trước</th>}<th scope="col" className="cluster-action-column">Chi tiết</th></tr></thead>
           <tbody>{ranked.slice(0, limit).map((cluster) => <tr key={cluster.id}
             className={focus === cluster.id ? 'cluster-selected' : undefined}>
@@ -127,7 +124,7 @@ function Profile({ cluster, current, detail }: { cluster: Cluster; current: numb
       <p className="cluster-copy">Mỗi thanh là tỷ lệ báo cáo có thuật ngữ đó. Mẫu tham chiếu gồm toàn bộ báo cáo sau lọc, kể cả cụm đang xem. Một báo cáo có thể xuất hiện ở nhiều dòng.</p>
       <div className="surveillance-table-scroll">
         <table className="cluster-table cluster-profile-table" aria-label="Tần suất thuật ngữ trong cụm và trong mẫu">
-          <thead><tr><th scope="col">Thuật ngữ MedDRA</th>
+          <thead><tr><th scope="col">Thuật ngữ MedDRA<Info text={CLUSTER_TERM_INFO} /></th>
             <th scope="col"><span className="cluster-head-dot cluster-in-group" aria-hidden="true" />Trong cụm</th>
             <th scope="col"><span className="cluster-head-dot cluster-in-sample" aria-hidden="true" />Toàn mẫu sau lọc</th>
           </tr></thead>
@@ -157,15 +154,16 @@ function Profile({ cluster, current, detail }: { cluster: Cluster; current: numb
   </>;
 }
 
-export function SymptomClusters({ query, reportLink, onResetDates }: {
-  query: SharedQuery;
-  reportLink: ReportLink;
-  onResetDates: () => void;
-}) {
+/** Không lọc theo ngày: luôn dùng toàn bộ mẫu của mô hình phân cụm đã công bố. */
+export function SymptomClusters({ query, reportLink }: { query: SharedQuery; reportLink: ReportLink }) {
   const [focus, setFocus] = useState<string>();
   const profile = useRef<HTMLElement>(null);
+  // Mô hình do quản trị viên huấn luyện và công bố; 503 = chưa công bố bản nào.
   const data = useApi(
-    () => apiGet('/surveillance/symptom-clusters', { query: { ...query, focus } }),
+    () => apiGet('/surveillance/symptom-clusters', { query: { ...query, focus } }).catch((cause: unknown) => {
+      if (cause instanceof ApiError && cause.status === 503) return null;
+      throw cause;
+    }),
     JSON.stringify([query, focus]),
   );
   useEffect(() => {
@@ -173,6 +171,7 @@ export function SymptomClusters({ query, reportLink, onResetDates }: {
   }, [focus]);
   if (!data.data && data.loading) return <p role="status">Đang tải cụm triệu chứng…</p>;
   if (data.error) return <p role="alert" className="error">{data.error}</p>;
+  if (data.data === null) return <section className="card surveillance-section"><p>Chưa có mô hình phân cụm.</p></section>;
   if (!data.data) return null;
   const result = data.data.data;
   const selected = result.clusters.find((cluster) => cluster.id === focus && cluster.reports > 0);
@@ -180,7 +179,7 @@ export function SymptomClusters({ query, reportLink, onResetDates }: {
   const report = selected && reportLink(selected.id, { recv_from: current.start, recv_to: current.end });
   const representation = result.representation === 'tfidf' ? 'TF-IDF' : 'Biểu diễn nhị phân';
   return <div className="cluster-results" aria-busy={data.loading}>
-    <CohortSummary result={result} onResetDates={onResetDates} />
+    <CohortSummary result={result} />
     <details className="card surveillance-section cluster-disclosure">
       <summary>Cụm theo số báo cáo</summary>
       {result.clusters.length ? <ClusterList result={result} focus={focus} onSelect={setFocus} /> :

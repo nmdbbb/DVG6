@@ -1,7 +1,7 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 ClusterId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}-(?:[1-9][0-9]{0,4}|unassigned|insufficient)$")]
 
@@ -53,3 +53,25 @@ class SymptomClusterPage(BaseModel):
     clusters: list[SymptomCluster]
     points: list[ClusterPoint]
     detail: ClusterDetail | None = None
+
+
+ClusterVersion = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
+SymptomTerm = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class ClusterPredictionRequest(BaseModel):
+    terms: list[SymptomTerm] = Field(min_length=1, max_length=100)
+
+
+class ClusterWorkerRequest(ClusterPredictionRequest):
+    version: ClusterVersion
+
+
+class ClusterPrediction(BaseModel):
+    version: ClusterVersion
+    status: Literal["assigned", "unassigned", "insufficient_terms"]
+    cluster_id: ClusterId | None = None
+    cluster_number: int | None = Field(default=None, ge=1, le=99_999)
+    membership_strength: float | None = Field(default=None, ge=0, le=1)
+    matched_terms: list[str]
+    ignored_terms: list[str]

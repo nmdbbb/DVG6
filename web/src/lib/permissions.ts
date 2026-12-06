@@ -8,7 +8,12 @@ export interface RouteDef {
   path: string;
   label: string;
   icon?: string;
+  /** Mục lớn trên menu (route liền nhau cùng group hiện dưới một tiêu đề). */
+  group?: string;
 }
+
+const DATA = 'Nạp và Xử lý dữ liệu';
+const MODELS = 'Mô hình hỗ trợ';
 
 export const ROLE_LABEL: Record<Role, string> = {
   doctor: 'Bác sĩ',
@@ -21,11 +26,15 @@ export const ROLE_ROUTES: Record<Role, RouteDef[]> = {
     { path: '/chat', label: 'Trợ lý' },
   ],
   admin: [
-    { path: '/overview', label: 'Tổng quan', icon: '▦' },
-    { path: '/data-ingestion', label: 'Nạp dữ liệu', icon: '⇩' },
-    { path: '/data-processing', label: 'Xử lý dữ liệu', icon: '▤' },
-    { path: '/catalog', label: 'Danh mục dữ liệu', icon: '◫' },
-    { path: '/data-publishing', label: 'Công bố dữ liệu', icon: '⇧' },
+    { path: '/overview', label: 'Tổng quan', icon: '▦', group: DATA },
+    { path: '/data-ingestion', label: 'Nạp dữ liệu', icon: '⇩', group: DATA },
+    { path: '/data-processing', label: 'Xử lý dữ liệu', icon: '▤', group: DATA },
+    { path: '/eda', label: 'Tổng quan dữ liệu', icon: '◔', group: DATA },
+    { path: '/catalog', label: 'Danh mục dữ liệu', icon: '◫', group: DATA },
+    { path: '/data-publishing', label: 'Công bố dữ liệu', icon: '⇧', group: DATA },
+    { path: '/models/eda', label: 'EDA mô hình', icon: '◭', group: MODELS },
+    { path: '/models/train', label: 'Train lại', icon: '↻', group: MODELS },
+    { path: '/models/publish', label: 'Công bố mô hình', icon: '⇪', group: MODELS },
   ],
 };
 

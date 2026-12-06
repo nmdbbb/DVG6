@@ -93,7 +93,7 @@ def _run_publish(version: str, previous_version: str | None) -> None:
         process = subprocess.run(
             [os.environ.get("PYTHON", "python"), "-m", "scripts.publish"],
             cwd=Path(__file__).resolve().parents[2],
-            env=os.environ.copy(),
+            env={**os.environ, "PUBLISH_VERSION": version},
             capture_output=True,
             text=True,
             encoding="utf-8",

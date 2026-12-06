@@ -1,50 +1,123 @@
-﻿# Hướng dẫn chạy các notebook Analysis
+# Hướng dẫn chạy các notebook Analysis
 
 ## Mục đích và phạm vi
 
-`frontend/00_noise_detection.ipynb` là notebook preprocessing đầu tiên: nó xếp hạng report
-bất thường bằng Hamming k-NN và rare-pattern scoring. Các phân tích A0–A12 trong
-[`docs/analysis_plan.md`](../docs/analysis_plan.md) tiếp tục phân tích trực tiếp triệu chứng.
-Notebook đọc warehouse bằng role
-PostgreSQL `analyst` và hiện lưu CSV/hình cục bộ trong `analysis/reports/`; chúng chưa
-publish kết quả vào PostgreSQL.
+Notebook được tổ chức **theo trang web dùng kết quả của nó**, để mỗi biểu đồ trên dashboard có
+một notebook tái lập cùng phép đo, cùng kỳ và cùng dạng biểu đồ. Notebook đọc warehouse bằng role
+PostgreSQL `analyst` (SQL riêng, độc lập với API) và lưu CSV/hình cục bộ trong `analysis/reports/`;
+chúng không ghi vào PostgreSQL. Dashboard production đọc các model `analytics` qua API, không import
+code notebook.
 
-Noise detection xuất hai điểm review ở cấp report cùng pattern hiếm nhất tìm được. Đây là
-phân tích hỗ trợ rà soát, không tự gán nhãn nhiễu và không loại report khỏi warehouse.
-Workflow EDA nằm trong `analysis/eda_workflows.py`; scoring nằm trong
-`analysis/noise_detection.py`.
+| Thư mục | Trang web | Nội dung |
+|---|---|---|
+| `notebooks/admin_eda/` | Tổng quan dữ liệu: `/eda` của quản trị viên và tab Tổng quan của bác sĩ | Ba tab: Tổng quan, Triệu chứng, Kết cục |
+| `notebooks/models/` | Mô hình hỗ trợ › EDA mô hình (`/models/eda`) | Lệch phân phối của mô hình UC8 và phân cụm so với dữ liệu mới |
+| `notebooks/data_processing/` | Xử lý dữ liệu của quản trị viên | Rà soát nhiễu (Hamming k-NN, rare-pattern) và độ nhạy của báo cáo gắn cờ |
+| `notebooks/doctor/` | Trang bác sĩ (`/doctor`): Tổng quan và tab Phân tích | A0–A12, mỗi notebook ứng với một câu hỏi trên tab Phân tích |
 
-## Phân vai frontend/backend
+Train lại và công bố mô hình (Mô hình hỗ trợ › Train lại, Công bố) xem `docs/model_support.md`; cách train từng mô hình xem các mục cuối tài liệu.
 
-- `notebooks/frontend/`: notebook tham chiếu cho biểu đồ và tương tác khám phá mà dashboard cần cung cấp.
-- `notebooks/backend/`: notebook phân tích/profiling dùng để xác định feature và mối liên hệ ứng viên cho model. Không phải mọi notebook backend đều là kiểm định tương quan.
-- Hai lớp hiện vẫn là notebook phân tích offline; dashboard production phải đọc các model `analytics` qua API, không import workflow Python hoặc đọc artifact notebook.
+### Kỳ so sánh
 
-Danh sách vai trò và yêu cầu dashboard theo thời gian nằm trong
-[`docs/dashboard_analysis_contract.md`](../docs/dashboard_analysis_contract.md).
-`analysis/generate_notebooks.py` giữ việc sinh notebook đúng hai thư mục này.
+Mọi notebook dùng cùng quy tắc kỳ với dashboard (`analysis/shift_data.py::resolve_sql_windows`, khớp
+`api/routers/explore.py`, `/explore/period?months=1`): **kỳ này** là tháng đủ gần nhất tính từ ngày nhận lớn
+nhất (tháng chứa ngày lớn nhất chỉ tính khi ngày đó là cuối tháng), **kỳ trước** là tháng liền trước. Quản trị viên
+và bác sĩ dùng cùng hai kỳ. Trạng thái dịch
+chuyển giống dải "Ổn định / Cần xem" trên web: PSI > 0,12 với tối thiểu 200 báo cáo mỗi kỳ (100 cho
+A12). Ngưỡng là thử nghiệm, chưa hiệu chỉnh.
 
-Prototype distribution shift trong [`notebooks/prototype/`](notebooks/prototype/) ánh xạ từng notebook
-với frontend EDA A0, A1, A9, A10, A11 và A12. Mỗi notebook tích hợp phần xem report contributors
-và source lineage ngay dưới kết quả delta/shift. Bộ này mặc định đọc PostgreSQL local bằng role `analyst`; có thể chuyển sang dữ liệu mô phỏng
-để chạy không cần database. Threshold chỉ minh họa và chưa được hiệu chỉnh cho production. Xem README trong thư mục prototype để biết phép đo và
-mẫu số tương ứng của từng EDA.
+## Notebook theo trang
 
-Đặc tả triển khai web cho period comparison, biểu đồ, distribution-shift warning và report/source lineage nằm tại
-[`docs/eda_web_frontend_spec.md`](../docs/eda_web_frontend_spec.md). Đặc tả phân rõ biểu đồ quan sát thay đổi với statistic dùng để phát warning, và ghi rõ giới hạn lineage hiện tại.
+### Tổng quan dữ liệu — `notebooks/admin_eda/`
 
-Các workflow top-N giữ quy tắc chọn top-N đã ghi trong notebook; triệu chứng COVID-19
-được giữ trong tập ứng viên và xuất hiện nếu đạt thứ hạng. A0 không chọn danh sách triệu chứng.
+Trang `/eda` của quản trị viên và tab Tổng quan của bác sĩ là cùng một trang. Code trong `analysis/admin_eda.py`. Biểu đồ dùng cùng màu và dạng với web: kỳ trước xám, kỳ này xanh;
+tăng xanh, giảm cam; nét đứt cho phần chỉ có ở một kỳ.
 
-Phạm vi nghiên cứu theo decision #28 và #42 vẫn là năm 2021; `fct_report_raw` đang lọc cứng
-2021. Các workflow notebook không tự lọc theo năm: chúng phân tích những dòng hiện diện trong
-core và báo khoảng ngày ở notebook overview. Nếu core được mở rộng sang năm khác thì phải ghi
-decision_log trước, và cột "năm" trong A3/A12 mới có nghĩa.
+| Notebook | Tab web | Biểu đồ |
+|---|---|---|
+| `01_tong_quan.ipynb` | Tổng quan | Thẻ số (báo cáo, % nghiêm trọng); số báo cáo theo tháng nối liền hai kỳ; tháp nhóm tuổi; cột chồng 100% giới tính và hãng |
+| `02_trieu_chung.ipynb` | Triệu chứng | Slope chart thứ hạng top 5 (nét đứt khi vào/rời top, vùng "Ngoài top 5" xếp theo %); đồ thị mạng cặp đồng xuất hiện trong top 10 kỳ này |
+| `03_ket_cuc.ipynb` | Kết cục | Dumbbell tỷ lệ từng cờ kết cục trên toàn bộ báo cáo |
+
+"Nghiêm trọng" là có ít nhất một cờ nhập viện, đe dọa tính mạng, khuyết tật hoặc tử vong (không tính
+cấp cứu), như thẻ số trên web. Hãng: báo cáo ghi nhiều hãng là "Nhiều hãng", hãng ngoài ba hãng
+COVID-19 chính là "Hãng khác".
+
+### Xử lý dữ liệu — `notebooks/data_processing/00_nhieu_va_do_nhay.ipynb`
+
+Sinh bằng `py analysis/create_noise_detection_notebook.py`. Phần 1–3 chấm điểm nhiễu như trang Xử lý
+dữ liệu; phần 4 tái lập panel "Độ nhạy" khi bấm một báo cáo gắn cờ (`analysis/noise_detection.py::report_sensitivity`).
+
+### EDA mô hình — `notebooks/models/01_eda_mo_hinh.ipynb`
+
+Sinh cùng `py analysis/generate_notebooks.py`. Code trong `analysis/model_eda.py`, cùng phép đo và ngưỡng với
+`api/services/model_drift.py`, nhưng đọc kho bằng role `analyst` và đọc tệp mô hình trực tiếp trong `models/`
+(bản ghi trong `PUBLISHED`). Khoảng "dữ liệu mới" mặc định giống trang: từ đầu tháng thứ hai trước tháng mới nhất
+tới ngày nhận lớn nhất. Mở `.joblib` của UC8 cần scikit-learn 1.7.2 và statsmodels (có sẵn trong container
+`uc8_worker`: `docker compose exec -e ANALYST_DB_HOST=db uc8_worker ...`).
+
+**Kết cục nghiêm trọng (UC8).** Cảnh báo dựa trên lệch của P(cờ nghiêm trọng | trường), không dựa trên phân phối
+đầu vào. Logistic có biến giả cho từng nhóm nên trên tập train, ở mọi nhóm của mỗi trường, tỷ lệ thực tế bằng
+điểm trung bình của mô hình. Trên dữ liệu mới:
+
+| Phép đo | Cách tính | Biểu đồ trên trang |
+|---|---|---|
+| Lệch chung | Tỷ lệ cờ thực tế so với điểm trung bình; kiểm định z hai phía | Thẻ số |
+| Lệch theo trường | Mỗi nhóm: thực tế so với kỳ vọng. Chi-bình phương (phương sai Σp(1−p)); mức lệch = trung bình \|thực tế − kỳ vọng\| theo số báo cáo (điểm %) | Dumbbell kỳ vọng ○ / thực tế ● theo nhóm |
+| Theo tháng | Thực tế và kỳ vọng của từng tháng (tối đa 24 tháng), trường lệch nhất tháng đó | Đường theo tháng, tô khoảng đang xem |
+| Phân phối đầu vào | PSI so với `profile` của tập train; KDE của `onset_days`, `symptom_count` | Mục thu gọn, chỉ tham khảo |
+
+**Cần train lại** khi p < 0,01 và lệch ≥ 5 điểm %; **cần xem** khi p < 0,05 và lệch ≥ 2 điểm %. Nhãn của các bản
+train lại dùng 4 cờ trong kho (nhập viện, đe dọa tính mạng, khuyết tật, tử vong); bản cài sẵn `dffb1e32d4f17b4d`
+train với nhãn rộng hơn nên luôn lệch so với kho hiện tại.
+
+**Cụm triệu chứng.** PSI giữa phân phối thuật ngữ của mô hình (chuẩn hóa tổng bằng 1) ở mẫu train và ở khoảng mới:
+≥ 0,1 cần xem, ≥ 0,25 cần train lại. Train lại cả khi tỷ lệ báo cáo thiếu thuật ngữ (< 2 thuật ngữ của mô hình,
+không gán được cụm) tăng ≥ 10 điểm %. Trang hiện PSI theo tháng và các thuật ngữ thay đổi nhiều nhất.
+
+**Train lại và công bố.** Bản train mới là ứng viên (`<version>.joblib` + `.meta.json`, kèm EDA tĩnh của tập train)
+cho tới khi quản trị viên công bố; công bố ghi `PUBLISHED` và `history.jsonl`. Bác sĩ được báo có bản mới và chọn
+cập nhật hoặc dùng tiếp, giống phiên bản dữ liệu.
+
+### Trang bác sĩ — `notebooks/doctor/`
+
+Sinh bằng `py analysis/generate_notebooks.py`. Mỗi notebook có phần **Kỳ đang xem** (workflow trong
+`analysis/eda_workflows.py`, chỉ tính báo cáo nhận trong kỳ hiện tại qua
+`notebook_utils.set_report_period`; đặt `PERIOD_MONTHS = None` để tính toàn bộ core). Sáu notebook
+có thêm phần **So với kỳ trước** (giống nửa dưới mỗi tab trên web), viết tay và được giữ nguyên khi sinh
+lại: các ô do script sinh mang tag `generated`, ô không có tag không bị ghi đè.
+
+Trang bác sĩ chỉ còn ba tab: **Tổng quan** (giống Tổng quan dữ liệu, notebook ở `notebooks/admin_eda/`),
+**Kết cục nghiêm trọng** (dự đoán độ nguy hiểm của ca ghi nhận bằng UC8, xem mục UC8) và **Cụm triệu chứng**
+(xem mục Cụm triệu chứng). Các notebook A0–A12 vẫn giữ để phân tích, nhưng không còn tương ứng mục nào trên trang
+bác sĩ.
+
+| Notebook | Vị trí trên trang bác sĩ | So với kỳ trước |
+|---|---|---|
+| `A00_tong_quan.ipynb` | — (thay bằng `admin_eda/01_tong_quan.ipynb`) | Có |
+| `A01_so_bao_cao_theo_bien_co.ipynb` | — | Có |
+| `A02_ty_trong_theo_tuoi_gioi.ipynb` | — | — |
+| `A03_lien_he_thong_ke.ipynb` | — | — |
+| `A04_cum_trieu_chung_theo_tuoi.ipynb` | — | — |
+| `A05_luat_ket_hop.ipynb` | — | — |
+| `A06_ban_do_som.ipynb` | — | — |
+| `A07_bien_co_theo_di_ung.ipynb` | — | — |
+| `A08_phan_bo_do_tuoi.ipynb` | — | — |
+| `A09_thoi_gian_khoi_phat.ipynb` | — | Có |
+| `A10_ket_cuc.ipynb` | — | Có |
+| `A11_cap_trieu_chung.ipynb` | — | Có |
+| `A12_ty_trong_theo_nhom.ipynb` | — | Có |
+
+Phần "So với kỳ trước" đọc hai kỳ qua `analysis/shift_data.py` (trước đây là
+`notebooks/prototype/prototype_data.py`, thư mục đó đã gỡ), có chế độ `DATA_MODE = "demo"` dùng dữ liệu mô phỏng khi không
+có DB, và kết thúc bằng mục report contributors/source lineage. Danh sách thay đổi nguồn
+(`analytics.v_vaers_snapshot_changes`) là bối cảnh truy vết: PSI so các kỳ `recvdate`, còn lineage so các
+snapshot ZIP, nên danh sách đó không phải phân rã cộng dồn của PSI.
 
 ## Cách chuẩn bị và chạy
 
 1. Khởi động Docker Desktop.
-2. Trong terminal tại thư mục DVG6, chạy docker compose up -d db, rồi make migrate
+2. Trong terminal tại thư mục DVG6, chạy `docker compose up -d db`, rồi `make migrate`
    nếu role analyst chưa được tạo hoặc ANALYST_PASSWORD vừa đổi.
 3. Cài dependency cho kernel Jupyter đang dùng:
 
@@ -52,53 +125,31 @@ decision_log trước, và cột "năm" trong A3/A12 mới có nghĩa.
 
 4. Đặt ANALYST_PASSWORD trong DVG6/.env. Notebook kết nối local tại localhost:5432,
    database qtdl, user analyst. Không lưu URL owner trong notebook.
-5. Chạy `frontend/00_noise_detection.ipynb` để tính hai loại anomaly score. Sau đó chạy
-   notebook EDA frontend/backend cần dùng; các notebook này làm việc trực tiếp với symptom
-   facts, không phụ thuộc artifact sinh nhãn. Dùng Restart Kernel and Run All để chạy lại.
+5. Mở notebook của trang cần đối chiếu, chạy Restart Kernel and Run All.
+6. Sau khi sửa workflow, sinh lại bằng `py analysis/generate_notebooks.py` và
+   `py analysis/create_noise_detection_notebook.py`.
+
+Các workflow top-N giữ quy tắc chọn top-N đã ghi trong notebook; triệu chứng COVID-19 được giữ trong
+tập ứng viên và xuất hiện nếu đạt thứ hạng. Phạm vi nghiên cứu theo decision #28 và #42 vẫn là năm 2021;
+nếu core được mở rộng sang năm khác thì phải ghi decision_log trước.
 
 Nếu thiếu relation hoặc bảng rỗng, workflow báo rõ điều kiện chưa đạt. make transform
 chỉ tạo những model có file SQL; không thể tự tạo bridge fact chưa được triển khai.
 
-## Danh sách notebook
-
-| Notebook | Mục tiêu | Bảng core chính | Đầu ra |
-|---|---|---|---|
-| 00_noise_detection.ipynb | Xếp hạng report bất thường bằng Hamming k-NN và rare-pattern scoring | report/symptom facts | Hai score, percentile review flags, pattern hiếm nhất, CSV và biểu đồ |
-| 01_eda_overview.ipynb | Quy mô, độ đầy đủ, nhân khẩu học, xu hướng thời gian | fct_report và dimensions | CSV profile/counts, biểu đồ theo tháng |
-| 02_eda_frequency.ipynb | A1: tần suất tổng của top 10 triệu chứng; tùy chọn chia theo ba hãng | symptom fact; vaccine fact khi bật chia hãng | Bảng số báo cáo duy nhất và biểu đồ cột tổng hoặc chia theo hãng |
-| 02_age_sex_heatmap.ipynb | A2: top 10 triệu chứng theo nhóm tuổi × giới | report/symptom facts, age/sex dimensions | Hai bảng tỷ lệ (male, female), heatmap tách theo giới |
-| 03_correlation_all_symptoms.ipynb | A3: kiểm định độc lập giữa các biến phân loại | report, symptom, vaccine, age và sex facts/dimensions | Chi-square, p đã hiệu chỉnh và Cramer's V |
-| 04_clustering.ipynb | A4: phân cụm hồ sơ triệu chứng theo tuổi | report/symptom facts, age/symptom dimensions | Ma trận hồ sơ tuổi, dendrogram |
-| 05_arm.ipynb | A5: luật triệu chứng đồng xuất hiện | report/symptom facts, symptom dimension | Luật với support, confidence, lift |
-| 06_som.ipynb | A6: SOM trên ma trận báo cáo × triệu chứng | report/symptom facts | component planes, U-Matrix, neuron assignments và codebook |
-| 07_bipartite.ipynb | A7: liên kết dị ứng/hãng với top 10 triệu chứng | allergen/vaccine/symptom facts, dimensions | CSV cạnh, hình top cạnh dị ứng |
-| 08_cleaning_impact.ipynb | A8: box plot phân bố tuổi theo top 10 triệu chứng | report/symptom facts, symptom dimension | Bảng count, min, Q1, median, Q3, max và whisker; box plot tuổi theo triệu chứng |
-| 09_onset_timing.ipynb | A9: onset lag từ VAX_DATE đến ONSET_DATE | report/symptom facts, symptom dimension | Box plot top 5; histogram khi chọn symptom cụ thể; CSV thống kê |
-| 10_outcomes_by_symptom.ipynb | A10: cờ kết quả theo triệu chứng | report, symptom, vaccine, age facts/dimensions | Heatmap phần trăm kèm số báo cáo có cờ / mẫu số |
-| 11_symptom_cooccurrence.ipynb | A11: symptom co-occurrence | report/symptom facts, symptom dimension | Count and lift heatmaps; pair metrics CSV |
-| 12_symptom_by_group.ipynb | A12: top 10 symptom percentages by one selected variable | report/vaccine/symptom facts and dimensions | Heatmap with subgroup n and one selected variable; detailed CSV |
-
 ### Noise detection cho rà soát report
 
-`00_noise_detection.ipynb` chọn triệu chứng có prevalence tối thiểu (mặc định 0,5% trên
-toàn bộ `core.fct_report`, giới hạn tối đa 100 feature) rồi lấy mẫu deterministic tối đa
-5.000 report để chấm điểm. Hamming k-NN đo khoảng cách trung bình tới k report gần nhất.
-Rare-pattern scoring đo surprisal trung bình của các cặp triệu chứng; report chỉ có một
-triệu chứng dùng surprisal theo prevalence triệu chứng đó. Hai điểm có percentile 99 làm
-ngưỡng review ban đầu, không phải ngưỡng loại bỏ. Kết quả lưu tại
+Notebook chọn triệu chứng có prevalence tối thiểu (mặc định 0,5% trên toàn bộ `core.fct_report`, giới
+hạn tối đa 100 feature) rồi lấy mẫu deterministic tối đa 5.000 report để chấm điểm. Hamming k-NN đo
+khoảng cách trung bình tới k report gần nhất. Rare-pattern scoring đo surprisal trung bình của các cặp
+triệu chứng; report chỉ có một triệu chứng dùng surprisal theo prevalence triệu chứng đó. Hai điểm có
+percentile 99 làm ngưỡng review ban đầu (so sánh `>=` nên các điểm bằng nhau ở ngưỡng làm tỷ lệ gắn cờ
+cao hơn 1%), không phải ngưỡng loại bỏ. Kết quả lưu tại
 `analysis/reports/tables/00_noise_detection_scores.csv` và prevalence tại
-`00_noise_detection_symptom_prevalence.csv`. Tạo notebook bằng
-`py analysis/create_noise_detection_notebook.py`.
+`00_noise_detection_symptom_prevalence.csv`.
 
-Các điểm phụ thuộc sample, prevalence threshold và danh sách feature. Hamming có thể bị
-ảnh hưởng bởi nhiều feature vắng mặt; rare pairs có thể hiếm nhưng hợp lệ. Dùng các kết quả
-để ưu tiên review và đối chiếu lineage/nguồn, không để tự động sửa hoặc loại report. Các
-notebook EDA A1–A12 tiếp tục phân tích symptom trực tiếp, không phụ thuộc noise score.
-
-    py -m pip install -r analysis/requirements.txt
-
-Noise scores hiện là prototype để analyst review, chưa được tích hợp vào API.
-`analysis/generate_notebooks.py` sinh các EDA A0–A12.
+Các điểm phụ thuộc sample, prevalence threshold và danh sách feature. Hamming có thể bị ảnh hưởng bởi
+nhiều feature vắng mặt; rare pairs có thể hiếm nhưng hợp lệ. Dùng các kết quả để ưu tiên review và đối
+chiếu lineage/nguồn, không để tự động sửa hoặc loại report.
 
 ## Phương pháp và giả định theo notebook
 
@@ -214,7 +265,7 @@ Các cờ là thông tin trên report VAERS, có thể chưa được xác minh.
 
 A11 builds a report-by-symptom binary matrix from the top 10 symptom terms and counts distinct reports containing each pair. The count heatmap shows co-reports; the lift heatmap compares observed support with the support expected under independence. The pair table includes support (co-reports divided by all distinct reports), P(B|A), P(A|B), and lift. The diagonal is omitted from lift because a symptom paired with itself is not informative. These are report co-mentions, not causal or patient-level relationships.
 
-Run `frontend/11_symptom_cooccurrence.ipynb`; outputs are `11_symptom_cooccurrence_heatmaps.png` and `11_symptom_cooccurrence_pairs.csv`. Set `top_n` and `min_pair_reports` in the notebook to adjust the display group and minimum pair count in the CSV.
+Run `doctor/A11_cap_trieu_chung.ipynb`; outputs are `11_symptom_cooccurrence_heatmaps.png` and `11_symptom_cooccurrence_pairs.csv`. Set `top_n` and `min_pair_reports` in the notebook to adjust the display group and minimum pair count in the CSV.
 
 
 ### A12 - Compare symptom reporting across groups
@@ -250,11 +301,33 @@ và cụm lớn nhất chiếm tối đa 70% số báo cáo được gán. Trong
 điều kiện, chọn theo Jaccard trung bình qua các cụm. Đây là ngưỡng thử nghiệm.
 `clusters.csv` và `review_sample.csv` phục vụ rà soát cụm và báo cáo đại diện.
 
-Đưa `pilot.json` vào thư mục `VAERS_SYMPTOM_CLUSTER_DIR` của API với tên
-`<version>.json`, rồi chuyển liên kết `current.json` sang phiên bản mới.
-Mặc định của dashboard là `api/.symptom_clusters/` và thư mục này được bỏ qua
-khi commit hoặc build. Giữ các bản đã dùng để mở lại phạm vi cụm của hồ sơ.
-Khi mốc nạp kho thay đổi, chạy lại phân cụm trước khi hiển thị kết quả mới.
+Quản trị viên công bố một phiên bản bằng cách chép cặp tệp của lần huấn luyện vào
+`models/clusters/`: `pilot.json` thành `<version>.json`, `model.joblib` thành
+`<version>.joblib`. Trang bác sĩ dùng `<version>.json` mới nhất, hoặc bản ghim bằng
+`VAERS_CLUSTER_VERSION`. Kết quả này được giữ nguyên khi kho nạp thêm dữ liệu.
+Báo cáo ngoài mẫu không có cụm. Việc có huấn luyện lại hay không do quản trị viên
+quyết định. Giữ các bản cũ để mở lại phạm vi cụm đã dùng. Khi thư mục chưa có bản
+nào, tab Cụm triệu chứng báo "Chưa có mô hình phân cụm".
+
+### API gán báo cáo mới vào cụm
+
+`POST /surveillance/symptom-clusters/predict` nhận danh sách thuật ngữ MedDRA
+(`{"terms":["Rhinorrhoea","Cough","Nasal congestion"]}`) từ tài khoản bác sĩ
+hoặc quản trị. Kết quả gồm mã phiên bản và một trong các trạng thái `assigned`,
+`unassigned` hoặc `insufficient_terms`. Khi được gán, API trả mã cụm của
+dashboard và điểm thành viên HDBSCAN. Điểm này mô tả mức độ thuộc cụm.
+API dùng các cụm đã có và giữ nguyên kết quả đã công bố.
+
+Worker cuML nạp `models/clusters/<version>.joblib` theo đúng phiên bản API đang
+phục vụ, nên cần GPU NVIDIA. Dashboard FastAPI vẫn chạy trên CPU. Bật worker bằng
+profile `gpu`:
+
+```sh
+# .env: VAERS_CLUSTER_WORKER_TOKEN (ít nhất 32 ký tự), VAERS_CLUSTER_WORKER_URL=http://cluster_worker:18075
+docker compose --profile gpu up -d cluster_worker api
+```
+
+Không bật worker thì trang cụm vẫn hoạt động, chỉ API gán cụm trả 503.
 
 ## UC8 — Logistic Regression
 
@@ -335,3 +408,70 @@ phiên bản dùng cùng tập kiểm định, gồm mã báo cáo, ngày nhận
 khôi phục dùng phiên bản phục vụ liền trước. Nhật ký ghi người thực hiện, thời
 điểm và lý do. Giữ nguyên các tệp phiên bản đã đăng ký để tái lập kiểm định
 và cho phép khôi phục.
+
+### API suy luận Logistic Regression UC8
+
+`POST /surveillance/uc8/predict` chấm một báo cáo theo phiên bản UC8 đang
+phục vụ. Đăng nhập dashboard bằng vai trò bác sĩ hoặc quản trị để lấy Bearer
+token. Ví dụ nội dung JSON:
+
+```json
+{
+  "age_group": "31-50",
+  "sex": "F",
+  "manufacturer": "PFIZER-BIONTECH",
+  "dose": "1",
+  "onset_days": 1,
+  "symptom_count": 4
+}
+```
+
+Dùng mã nhóm đã học của mô hình. `symptom_count` là số thuật ngữ MedDRA
+sau bước lọc dấu vết kết cục như trong tập huấn luyện. Các giá trị không có
+trong nhóm tuổi, giới, hãng hoặc liều mà phiên bản hỗ trợ trả HTTP 422.
+Kết quả gồm phiên bản, điểm, ngưỡng và nhãn dự đoán của cờ nghiêm trọng được
+ghi trong báo cáo VAERS.
+
+Repo cung cấp mô hình đã huấn luyện tại [models/uc8/dffb1e32d4f17b4d.joblib](../models/uc8/dffb1e32d4f17b4d.joblib). Đặt mỗi tệp mô hình tin cậy vào thư mục worker với tên `<version>.joblib`.
+Worker dùng chung hàm chấm điểm với script huấn luyện và chạy bằng CPU:
+
+```sh
+export VAERS_UC8_MODEL_DIR="$PWD/models/uc8"
+python -m uvicorn api.uc8_worker:app --host 127.0.0.1 --port 18076
+```
+
+Đặt `VAERS_UC8_WORKER_TOKEN` (ít nhất 32 ký tự) cùng giá trị cho hai dịch
+vụ và đặt `VAERS_UC8_WORKER_URL` cho API dashboard. Với hai tiến trình
+trên cùng mạng host, URL worker là `http://127.0.0.1:18076`. Trước khi đưa
+một phiên bản UC8 mới vào sử dụng, đặt cả tệp mô hình của phiên bản mới ở
+worker và gói kết quả kiểm định ở API dashboard.
+
+#### Chạy từ tệp trọng số (chưa có gói kiểm định)
+
+`docker compose up -d uc8_worker` dựng worker từ `docker/uc8-worker.Dockerfile` (scikit-learn 1.7.2, cùng bản
+lúc huấn luyện) và nạp tệp trọng số mới nhất trong `models/uc8/` (hoặc phiên bản đặt ở `VAERS_UC8_VERSION`).
+API gọi worker qua `http://uc8_worker:18076`; đặt `VAERS_UC8_WORKER_TOKEN` (≥ 32 ký tự) trong `.env`.
+
+Tab **Kết cục nghiêm trọng** của bác sĩ chỉ có phần "Dự đoán độ nguy hiểm của ca ghi nhận" bằng trọng số này và không lọc
+theo ngày. Phần giải thích đi theo thứ tự sau:
+
+1. Mật độ trên tập train của từng trường, tách theo nhãn nghiêm trọng. `onset_days` và `symptom_count`
+   dùng Gaussian KDE với băng thông Scott, phản xạ tại 0. Các trường phân loại dùng tỷ lệ nhóm trong mỗi
+   nhãn. Vạch đứt là giá trị đang nhập.
+2. Điểm tổng hợp so với ngưỡng, rồi bảng "Vì sao ra điểm này": mức nền (điểm của hồ sơ tham chiếu) và với
+   mỗi trường khác tham chiếu, nguy cơ (odds) tăng hay giảm bao nhiêu lần (odds ratio của nhóm).
+
+Mật độ được lưu trong khóa `density` của `model.joblib`. Lệnh `fit` tính khóa này trên tập train. Với gói
+trọng số tạo trước khi có tính năng này, quản trị viên bổ sung mật độ mà không cần huấn luyện lại:
+
+```sh
+python analysis/uc8_logistic.py density models/uc8/<version>.joblib cohort.csv 2021VAERSData.zip   --sha256 <sha256 của archive> --validation-from 2021-07-01
+```
+
+Lệnh kiểm tra cohort và mốc validation có tái lập đúng các nhóm của tập train rồi ghi lại tệp. Hệ số và
+phiên bản không đổi. Khi gói chưa có `density`, trang chỉ hiện điểm tổng hợp.
+
+- `GET /surveillance/uc8/model`: hệ số, odds ratio từng nhóm so với nhóm tham chiếu và mật độ tập train.
+- `POST /surveillance/uc8/predict`: chấm một báo cáo và trả phần đóng góp log-odds của từng trường.
+
+Việc huấn luyện lại do quản trị viên quyết định.

@@ -20,9 +20,25 @@ from api.schemas.surveillance import (
     ReportPage,
     Surveillance,
 )
-from api.schemas.symptom_clusters import ClusterId, SymptomClusterPage
-from api.schemas.uc8 import UC8ContributorPage, UC8Feature, UC8Monitoring, UC8Overview, UC8Version
+from api.schemas.symptom_clusters import (
+    ClusterId,
+    ClusterPrediction,
+    ClusterPredictionRequest,
+    SymptomClusterPage,
+)
+from api.schemas.uc8 import (
+    UC8ContributorPage,
+    UC8Feature,
+    UC8LiveSummary,
+    UC8ModelInfo,
+    UC8Monitoring,
+    UC8Overview,
+    UC8Prediction,
+    UC8PredictionRequest,
+    UC8Version,
+)
 from api.services import uc8, uc8_monitor
+from api.services.cluster_prediction import predict_cluster
 from api.services.query import (
     OUTCOME_COLUMN,
     REPORT_TRAITS,
@@ -44,6 +60,7 @@ from api.services.review_scope import (
     restrict_to_uc8,
 )
 from api.services.symptom_clusters import summarize
+from api.services.uc8_prediction import live_summary, model_info, predict_uc8
 
 router = APIRouter(
     prefix="/surveillance", tags=["surveillance"],
@@ -284,6 +301,12 @@ def symptom_clusters(
     return envelope(summarize(conn, f, focus), "analytics.mart_report_symptom", latest_as_of(conn))
 
 
+@router.post("/symptom-clusters/predict", response_model=Envelope[ClusterPrediction])
+def assign_symptom_cluster(body: ClusterPredictionRequest, conn: Connection = Depends(get_conn)):
+    prediction = predict_cluster(conn, body)
+    return envelope(prediction, "Mô hình phân cụm triệu chứng VAERS")
+
+
 @router.get("/uc8", response_model=Envelope[UC8Overview])
 def uc8_overview(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn)):
     conn.execute(text("set transaction isolation level repeatable read, read only"))
@@ -292,6 +315,26 @@ def uc8_overview(f: Filters = Depends(get_filters), conn: Connection = Depends(g
     data, as_of = run_cached(conn, "surveillance-uc8", f, {"version": snapshot.metadata["version"]},
                              lambda: uc8.summarize(conn, snapshot, f))
     return envelope(data, "UC8 · VAERS", as_of)
+
+
+@router.get("/uc8/model", response_model=Envelope[UC8ModelInfo])
+def uc8_model(conn: Connection = Depends(get_conn)):
+    """Hệ số của mô hình đang nạp ở worker (gói đã kiểm định nếu có, không thì tệp trọng số mặc định)."""
+    return envelope(model_info(conn), "UC8 · Logistic Regression")
+
+
+@router.get("/uc8/live", response_model=Envelope[UC8LiveSummary])
+def uc8_live(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn)):
+    """Áp mô hình đang nạp lên báo cáo COVID-19 trong kỳ và bộ lọc đang xem."""
+    conn.execute(text("set transaction isolation level repeatable read, read only"))
+    data, as_of = run_cached(conn, "surveillance-uc8-live", f, {}, lambda: live_summary(conn, f))
+    return envelope(data, "UC8 · Logistic Regression · VAERS", as_of)
+
+
+@router.post("/uc8/predict", response_model=Envelope[UC8Prediction])
+def predict_serious_flag(body: UC8PredictionRequest, conn: Connection = Depends(get_conn)):
+    prediction = predict_uc8(conn, body)
+    return envelope(prediction, "UC8 · Logistic Regression · VAERS")
 
 
 @router.get("/uc8/monitoring", response_model=Envelope[UC8Monitoring])

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useAuth } from '../../lib/auth';
 import { Link } from 'react-router-dom';
-import { apiGet } from '../../api/client';
+import { ApiError, apiGet } from '../../api/client';
 import type { components } from '../../api/schema';
 import { fmtPctPts, fmtRange, valueLabel } from '../../lib/exploreLabels';
 import { fmtInt } from '../../lib/format';
 import { UC8_OUTCOME_LABEL } from '../../lib/uc8Labels';
 import { useApi } from '../../lib/useApi';
 import type { PageQuery } from '../explore/context';
+import { UC8Live } from './UC8Live';
 import { UC8Monitor, UC8Requests } from './UC8Monitor';
 import '../../uc8.css';
 
@@ -161,9 +162,14 @@ function TestPanel({ overview }: { overview: Overview }) {
 
 export function UC8Outcomes({ query }: { query: PageQuery }) {
   const { session } = useAuth();
-  const response = useApi(() => apiGet('/surveillance/uc8', { query }), JSON.stringify(query));
+  // Chưa có gói kiểm định UC8 (503): dùng trực tiếp trọng số mô hình mà worker đang nạp.
+  const response = useApi(() => apiGet('/surveillance/uc8', { query }).catch((cause: unknown) => {
+    if (cause instanceof ApiError && cause.status === 503) return null;
+    throw cause;
+  }), JSON.stringify(query));
   if (response.loading) return <p role="status">Đang tải kết quả UC8…</p>;
   if (response.error) return <p role="alert" className="error">{response.error}</p>;
+  if (response.data === null) return <UC8Live />;
   const overview = response.data?.data;
   if (!overview) return null;
 

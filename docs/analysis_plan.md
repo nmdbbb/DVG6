@@ -1,4 +1,4 @@
-﻿# Kế hoạch phân tích — tái lập và mở rộng Flora et al. (2022)
+# Kế hoạch phân tích — tái lập và mở rộng Flora et al. (2022)
 
 Chủ: Analysis Lead & Quality Owner. Người thực hiện: Analysis & Visualization.
 
@@ -29,24 +29,24 @@ Nhóm **không chạy lại bằng R**. Notebook Python đọc warehouse bằng 
 
 | # | Phân tích | Hình/bảng gốc | Notebook | Đầu ra hiện tại / đích analytics | Thư viện |
 |---|---|---|---|---|---|
-| A1 | Tần suất 10 triệu chứng hàng đầu theo nhà sản xuất | Table 1, Figure 1a | `frontend/02_eda_frequency.ipynb` | `v_ae_frequency_by_vaccine` | polars |
-| A2 | Tần suất theo nhóm tuổi × giới tính (heatmap) | Table 2, Figure 1b | `backend/02_age_sex_heatmap.ipynb` | `v_ae_by_age_sex` | polars |
-| A3 | Kiểm định độc lập symptom profile với nhà sản xuất/năm/nhóm tuổi/giới | Chi-square, p hiệu chỉnh Bonferroni, Cramer's V | `backend/03_correlation_all_symptoms.ipynb` | Bốn bảng chéo và kết quả kiểm định trong `analysis/reports/tables/` | scipy.stats.chi2_contingency |
-| A4 | Phân cụm phân cấp triệu chứng × nhóm tuổi | Figure 2 | `backend/04_clustering.ipynb` | `v_ae_cluster` | scipy.cluster.hierarchy |
-| A5 | Association rule mining giữa các triệu chứng | Table 3, Table 4 | `backend/05_arm.ipynb` | `v_ae_association_rules` | mlxtend (apriori + association_rules) |
-| A6 | SOM trên ma trận báo cáo × triệu chứng | Figure 4 | `backend/06_som.ipynb` | `v_ae_component` | MiniSom |
-| A7 | Bipartite graph: dị ứng ↔ triệu chứng, nhà sản xuất ↔ triệu chứng | Figure 5 | `backend/07_bipartite.ipynb` | `v_ae_allergen_link` | ECharts (vẽ ở frontend) |
-| A8 | **Phân bố độ tuổi theo triệu chứng** | So sánh phân bố tuổi giữa các triệu chứng | `backend/08_cleaning_impact.ipynb` | `core.fct_report` + `core.fct_report_symptom` | PostgreSQL percentile, matplotlib box plot |
-| A9 | **Thời gian từ tiêm đến khởi phát** | Phân bố ngày từ `VAX_DATE` đến `ONSET_DATE`; top 5 mặc định, histogram theo symptom được chọn | `frontend/09_onset_timing.ipynb` | `core.fct_report`, `core.fct_report_symptom`, `core.dim_symptom` | PostgreSQL percentile, matplotlib |
-| A10 | **Cờ outcome nghiêm trọng theo symptom** | Số report và % report có cờ theo top symptom hoặc symptom chọn; lọc product/age/onset | `frontend/10_outcomes_by_symptom.ipynb` | `core.fct_report`, `core.fct_report_symptom`, `core.fct_report_vaccine`, dimensions | PostgreSQL aggregate, matplotlib heatmap |
-| A11 | Symptom co-occurrence across reports | Pair counts, support, P(B|A), P(A|B), lift; co-occurrence and lift heatmaps | `frontend/11_symptom_cooccurrence.ipynb` | `11_symptom_cooccurrence_pairs.csv`, `11_symptom_cooccurrence_heatmaps.png` | PostgreSQL aggregation, pandas, matplotlib |
-| A12 | Symptom reporting by product/manufacturer/dose series/age/sex/year | Group report count, symptom report count, percent; subgroup `n` shown and unknown retained | `frontend/12_symptom_by_group.ipynb` | `12_symptom_percentage_by_group.csv`, `12_symptom_percentage_by_group.png` | PostgreSQL aggregation, pandas, matplotlib |
+| A1 | Tần suất 10 triệu chứng hàng đầu theo nhà sản xuất | Table 1, Figure 1a | `doctor/A01_so_bao_cao_theo_bien_co.ipynb` | `v_ae_frequency_by_vaccine` | polars |
+| A2 | Tần suất theo nhóm tuổi × giới tính (heatmap) | Table 2, Figure 1b | `doctor/A02_ty_trong_theo_tuoi_gioi.ipynb` | `v_ae_by_age_sex` | polars |
+| A3 | Kiểm định độc lập symptom profile với nhà sản xuất/năm/nhóm tuổi/giới | Chi-square, p hiệu chỉnh Bonferroni, Cramer's V | `doctor/A03_lien_he_thong_ke.ipynb` | Bốn bảng chéo và kết quả kiểm định trong `analysis/reports/tables/` | scipy.stats.chi2_contingency |
+| A4 | Phân cụm phân cấp triệu chứng × nhóm tuổi | Figure 2 | `doctor/A04_cum_trieu_chung_theo_tuoi.ipynb` | `v_ae_cluster` | scipy.cluster.hierarchy |
+| A5 | Association rule mining giữa các triệu chứng | Table 3, Table 4 | `doctor/A05_luat_ket_hop.ipynb` | `v_ae_association_rules` | mlxtend (apriori + association_rules) |
+| A6 | SOM trên ma trận báo cáo × triệu chứng | Figure 4 | `doctor/A06_ban_do_som.ipynb` | `v_ae_component` | MiniSom |
+| A7 | Bipartite graph: dị ứng ↔ triệu chứng, nhà sản xuất ↔ triệu chứng | Figure 5 | `doctor/A07_bien_co_theo_di_ung.ipynb` | `v_ae_allergen_link` | ECharts (vẽ ở frontend) |
+| A8 | **Phân bố độ tuổi theo triệu chứng** | So sánh phân bố tuổi giữa các triệu chứng | `doctor/A08_phan_bo_do_tuoi.ipynb` | `core.fct_report` + `core.fct_report_symptom` | PostgreSQL percentile, matplotlib box plot |
+| A9 | **Thời gian từ tiêm đến khởi phát** | Phân bố ngày từ `VAX_DATE` đến `ONSET_DATE`; top 5 mặc định, histogram theo symptom được chọn | `doctor/A09_thoi_gian_khoi_phat.ipynb` | `core.fct_report`, `core.fct_report_symptom`, `core.dim_symptom` | PostgreSQL percentile, matplotlib |
+| A10 | **Cờ outcome nghiêm trọng theo symptom** | Số report và % report có cờ theo top symptom hoặc symptom chọn; lọc product/age/onset | `doctor/A10_ket_cuc.ipynb` | `core.fct_report`, `core.fct_report_symptom`, `core.fct_report_vaccine`, dimensions | PostgreSQL aggregate, matplotlib heatmap |
+| A11 | Symptom co-occurrence across reports | Pair counts, support, P(B|A), P(A|B), lift; co-occurrence and lift heatmaps | `doctor/A11_cap_trieu_chung.ipynb` | `11_symptom_cooccurrence_pairs.csv`, `11_symptom_cooccurrence_heatmaps.png` | PostgreSQL aggregation, pandas, matplotlib |
+| A12 | Symptom reporting by product/manufacturer/dose series/age/sex/year | Group report count, symptom report count, percent; subgroup `n` shown and unknown retained | `doctor/A12_ty_trong_theo_nhom.ipynb` | `12_symptom_percentage_by_group.csv`, `12_symptom_percentage_by_group.png` | PostgreSQL aggregation, pandas, matplotlib |
 
 **A6 dùng SOM thuần.** Component planes và U-Matrix là biểu diễn khám phá cấu trúc báo cáo; chúng không thay thế kiểm định thống kê hoặc các chỉ số ARM.
 
 **Chưa có notebook cho câu hỏi Q5 (so sánh dữ liệu thô và đã làm sạch, "7% variations" của bài báo).** Hàng A8 cũ đã được thay bằng phân bố tuổi theo triệu chứng; Q5 vẫn thuộc issue #29 và cần một notebook riêng đọc `core.fct_report_raw` so với `core.fct_report`.
 
-**Noise review preprocessing:** `frontend/00_noise_detection.ipynb` xếp hạng report bằng Hamming k-NN và rare-pattern score trên các symptom profile nhị phân. Kết quả chỉ là danh sách cần analyst xem xét; không phải nhãn xác minh, không xóa report và không thay đổi fact tables. Ngưỡng/sampling/configuration phải được lưu để so sánh lần chạy; review cần truy về batch và nguồn trước khi quyết định xử lý.
+**Noise review preprocessing:** `data_processing/00_nhieu_va_do_nhay.ipynb` xếp hạng report bằng Hamming k-NN và rare-pattern score trên các symptom profile nhị phân. Kết quả chỉ là danh sách cần analyst xem xét; không phải nhãn xác minh, không xóa report và không thay đổi fact tables. Ngưỡng/sampling/configuration phải được lưu để so sánh lần chạy; review cần truy về batch và nguồn trước khi quyết định xử lý.
 
 A1-A12 keep COVID-19-related symptom entries eligible for analysis; a top-N workflow includes them when they rank within its selected N.
 

@@ -124,3 +124,108 @@ def build_noise_review(
         ],
         "notice": "Điểm bất thường chỉ gợi ý rà soát. Chúng không phải lỗi quality đã xác nhận và không tự sửa hoặc loại báo cáo.",
     }
+
+
+def build_report_sensitivity(
+    conn: Connection,
+    report_key: int,
+    flagged_keys: list[int],
+    rarest_pattern: str | None,
+) -> dict:
+    """Compare the metrics one report takes part in: all reports, without it, without every flagged report.
+
+    Metrics are the report counts of each of its symptoms and of its rarest symptom pair, over the
+    whole analytics mart (not the scoring sample). Nothing is removed from the warehouse.
+    """
+    total = int(conn.execute(text("select count(*) from analytics.mart_report")).scalar_one())
+    flagged_in_mart = int(
+        conn.execute(
+            text(
+                "select count(*) from analytics.mart_report where report_key = any(cast(:keys as bigint[]))"
+            ),
+            {"keys": flagged_keys},
+        ).scalar_one()
+    )
+    in_report = conn.execute(
+        text("select exists(select 1 from analytics.mart_report where report_key = :k)"),
+        {"k": report_key},
+    ).scalar_one()
+    if not in_report:
+        raise LookupError("Không tìm thấy báo cáo trong dữ liệu analytics hiện tại.")
+
+    symptom_rows = (
+        conn.execute(
+            text(
+                """
+            with own as (
+                select distinct symptom from analytics.mart_report_symptom where report_key = :k
+            )
+            select s.symptom,
+                   count(distinct s.report_key) as all_reports,
+                   count(distinct s.report_key)
+                       filter (where s.report_key = any(cast(:keys as bigint[]))) as flagged_reports
+            from analytics.mart_report_symptom s
+            join own using (symptom)
+            group by s.symptom
+            """
+            ),
+            {"k": report_key, "keys": flagged_keys},
+        )
+        .mappings()
+        .all()
+    )
+    is_flagged = report_key in set(flagged_keys)
+
+    def measure(label: str, all_reports: int, flagged_reports: int) -> dict:
+        return {
+            "label": label,
+            "all": all_reports,
+            # The report itself contains every measured symptom/pair, so dropping it removes one.
+            "without_report": all_reports - 1,
+            "without_flagged": all_reports - flagged_reports,
+        }
+
+    symptoms = [
+        measure(r["symptom"], int(r["all_reports"]), int(r["flagged_reports"]))
+        for r in symptom_rows
+    ]
+
+    pair = None
+    parts = (rarest_pattern or "").split(" + ")
+    if len(parts) == 2:
+        row = (
+            conn.execute(
+                text(
+                    """
+                with both_symptoms as (
+                    select report_key from analytics.mart_report_symptom where symptom = :a
+                    intersect
+                    select report_key from analytics.mart_report_symptom where symptom = :b
+                )
+                select count(*) as all_reports,
+                       count(*) filter (where report_key = any(cast(:keys as bigint[]))) as flagged_reports
+                from both_symptoms
+                """
+                ),
+                {"a": parts[0], "b": parts[1], "keys": flagged_keys},
+            )
+            .mappings()
+            .one()
+        )
+        if int(row["all_reports"]):
+            pair = measure(
+                f"{parts[0]} + {parts[1]}", int(row["all_reports"]), int(row["flagged_reports"])
+            )
+
+    return {
+        "report_key": str(report_key),
+        "is_flagged": is_flagged,
+        "total": {
+            "all": total,
+            "without_report": total - 1,
+            "without_flagged": total - flagged_in_mart,
+        },
+        "flagged_reports": flagged_in_mart,
+        "symptoms": symptoms,
+        "pair": pair,
+    }

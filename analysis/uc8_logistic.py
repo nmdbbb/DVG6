@@ -15,6 +15,7 @@ import statsmodels
 import statsmodels.api as sm
 from matplotlib import pyplot as plt
 from scipy.special import expit
+from scipy.stats import gaussian_kde
 from sklearn.metrics import (
     average_precision_score,
     brier_score_loss,
@@ -37,8 +38,8 @@ FEATURES = {
     "sex": ("F", "Giới tính"),
     "manufacturer": ("PFIZER-BIONTECH", "Hãng vắc xin"),
     "dose": ("1", "Liều"),
-    "onset_group": ("0-1", "Số ngày tới khởi phát"),
-    "symptom_group": ("0-2", "Số thuật ngữ triệu chứng"),
+    "onset_group": ("0-1", "Ngày khởi phát bệnh"),
+    "symptom_group": ("0-2", "Số triệu chứng ghi nhận"),
 }
 VALUE_NAMES = {"UNKNOWN": "Không rõ", "MULTIPLE": "Nhiều giá trị", "F": "Nữ", "M": "Nam"}
 
@@ -110,6 +111,50 @@ def period_features(frame):
         count, bins=[-1, 2, 5, 9, np.inf], labels=["0-2", "3-5", "6-9", "10+"]
     ).astype("string").fillna("0-2")
     return result[list(FEATURES)]
+
+
+CATEGORICAL = ("age_group", "sex", "manufacturer", "dose")
+# Biến số đo được trước khi chia nhóm; giới hạn trên trùng quy tắc đặt UNKNOWN của period_features.
+NUMERIC = {"onset_days": 365, "symptom_count": None}
+DENSITY_GRID = 160
+KDE_SAMPLE = 50_000
+
+
+def train_density(cohort, y, seed=0):
+    """Mật độ của từng biến đầu vào trên tập train, tách theo nhãn nghiêm trọng.
+
+    Biến số dùng Gaussian KDE (băng thông Scott, phản xạ tại 0 để không rò mật độ sang giá trị âm).
+    Biến phân loại dùng tỷ lệ từng nhóm trong mỗi nhãn. Bác sĩ dùng để đặt báo cáo đang chấm vào phân bố train.
+    """
+    y = np.asarray(y, dtype=bool)
+    rng = np.random.default_rng(seed)
+    labels = {"serious": y, "other": ~y}
+    groups = period_features(cohort)
+    features = {}
+    for column in CATEGORICAL:
+        values = groups[column].to_numpy(dtype=object)
+        categories = sorted(set(values.tolist()))
+        features[column] = {"kind": "categorical", "categories": categories, **{
+            name: [float((values[mask] == c).mean()) if mask.any() else 0.0 for c in categories]
+            for name, mask in labels.items()}}
+    for column, cap in NUMERIC.items():
+        values = pd.to_numeric(cohort[column], errors="coerce").to_numpy(dtype=float)
+        keep = np.isfinite(values) & (values >= 0) & (values <= (cap if cap is not None else np.inf))
+        top = max(float(np.quantile(values[keep], 0.99)), 1.0)
+        grid = np.linspace(0, top, DENSITY_GRID)
+        entry = {"kind": "kde", "x": np.round(grid, 4).tolist()}
+        for name, mask in labels.items():
+            sample = values[keep & mask]
+            if len(sample) > KDE_SAMPLE:
+                sample = rng.choice(sample, KDE_SAMPLE, replace=False)
+            if len(sample) < 2 or np.ptp(sample) == 0:
+                entry[name] = [0.0] * len(grid)
+                continue
+            kde = gaussian_kde(sample)
+            entry[name] = np.round(kde(grid) + kde(-grid), 8).tolist()
+        entry["missing"] = {name: float((~keep & mask).sum() / max(mask.sum(), 1)) for name, mask in labels.items()}
+        features[column] = entry
+    return {"reports": int(len(y)), "serious": int(y.sum()), "bandwidth": "scott", "features": features}
 
 
 def supported_categories(frame, train):
@@ -289,7 +334,8 @@ def fit_model(args):
     json_file(args.output / "metrics.json", report)
     figures(odd_ratios, y[test], scores[test], args.output)
     bundle = {"version": version, "levels": levels, "encoder": encoder, "coefficients": result.params.copy(),
-              "threshold": threshold, "inputs": list(FEATURES), "versions": report["versions"]}
+              "threshold": threshold, "inputs": list(FEATURES), "versions": report["versions"],
+              "density": train_density(cohort.loc[train], np.asarray(y)[train.to_numpy()])}
     joblib.dump(bundle, args.output / "model.joblib")
     # Verify that saved coefficients and preprocessing reproduce the held-out scores.
     saved = joblib.load(args.output / "model.joblib")
@@ -308,6 +354,21 @@ def score(bundle, frame):
                          "predicted_serious_flag": (scores >= bundle["threshold"]).astype(int)}, index=frame.index)
 
 
+def add_density(args):
+    """Bổ sung mật độ tập train cho một gói trọng số đã có, không huấn luyện lại (giữ nguyên hệ số và phiên bản)."""
+    bundle = joblib.load(args.model)
+    cohort = read_cohort(args.cohort)
+    outcome_mask, _ = merge_outcomes(cohort, args.source, args.sha256)
+    y = np.asarray(outcome_mask != 0)
+    train = cohort["recvdate"].lt(pd.Timestamp(args.validation_from))
+    levels = supported_categories(period_features(cohort), train)
+    if levels != bundle["levels"]:
+        raise ValueError("Cohort/validation cutoff does not reproduce the bundle's training levels.")
+    bundle["density"] = train_density(cohort.loc[train], y[train.to_numpy()])
+    joblib.dump(bundle, args.model)
+    print(json.dumps({"version": bundle["version"], "train_reports": bundle["density"]["reports"]}), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -319,6 +380,12 @@ def main():
     fit.add_argument("--export-metadata", type=Path, required=True)
     fit.add_argument("--validation-from", default="2021-07-01")
     fit.add_argument("--test-from", default="2021-10-01")
+    density = sub.add_parser("density", help="Add train-set densities to an existing model.joblib")
+    density.add_argument("model", type=Path)
+    density.add_argument("cohort", type=Path)
+    density.add_argument("source", type=Path)
+    density.add_argument("--sha256", required=True)
+    density.add_argument("--validation-from", default="2021-07-01")
     predict = sub.add_parser("predict")
     predict.add_argument("model", type=Path)
     predict.add_argument("input", type=Path)
@@ -326,6 +393,8 @@ def main():
     args = parser.parse_args()
     if args.command == "fit":
         fit_model(args)
+    elif args.command == "density":
+        add_density(args)
     else:
         model = joblib.load(args.model)
         score(model, pd.read_csv(args.input, dtype={"dose": "string"})).to_csv(args.output, index=False)

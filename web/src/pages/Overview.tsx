@@ -35,6 +35,11 @@ async function load() {
 }
 
 const numberOf = (value: number | null | undefined) => (value == null ? '—' : fmtInt(value));
+/** "v2026.12.06.963969…" → "v2026.12.06": phần ngày đủ để nhận ra; bản đầy đủ nằm ở tooltip. */
+function shortVersion(version: string) {
+  return version.split('.').slice(0, 3).join('.');
+}
+
 export function Overview() {
   const { data, error, loading } = useApi(load, 'data-management-overview');
   if (error) return <p className="error">Không tải được trang tổng quan dữ liệu: {error}</p>;
@@ -142,8 +147,8 @@ export function Overview() {
         />
         <StatCard
           label="Phiên bản đang phục vụ bác sĩ"
-          value={latestRelease?.version ?? 'Chưa phát hành'}
-          hint={latestRelease?.quality_pct != null ? `Điểm quality của release: ${Number(latestRelease.quality_pct).toFixed(1)}%` : 'Chưa có release đang hoạt động'}
+          value={latestRelease ? <span className="stat-version" title={latestRelease.version}>{shortVersion(latestRelease.version)}</span> : 'Chưa phát hành'}
+          hint={latestRelease?.quality_pct != null ? `Quality ${Number(latestRelease.quality_pct).toFixed(1)}%` : undefined}
           info="Phiên bản release có trạng thái Đã xuất trong sổ công bố dữ liệu."
           loading={loading}
         />

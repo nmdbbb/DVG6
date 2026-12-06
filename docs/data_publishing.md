@@ -18,6 +18,15 @@ Quality trên trang hiện là **tỷ lệ check đạt** của quality run gầ
 
 > Theo định nghĩa sản phẩm mong muốn, Quality là phần trăm bản ghi đồng thời đạt mọi kiểm tra. Cơ chế hiện tại chỉ lưu kết quả tổng hợp của từng check vào `meta.quality_run`, không lưu report key vi phạm cho từng check. Vì vậy không thể suy ra chính xác giao của các tập bản ghi đạt từ metadata hiện có. Muốn dùng định nghĩa theo bản ghi, cần đổi quality runner và các rule để lưu số bản ghi được xét/vi phạm hoặc tập khóa vi phạm theo `run_id`; khi đó không được dùng tỷ lệ check đạt làm thay thế.
 
+## Phiên bản dữ liệu của bác sĩ
+
+Mỗi lần phát hành, `scripts.publish` chụp các bảng `analytics` (cùng view `mart_report_allergen`) vào schema `release_<version>` (ví dụ `v2026.12.06.96394e` → `release_v2026_12_06_96394e`), rồi đẩy các schema này lên kho dùng chung cùng `core`, `analytics`, `meta`. Chỉ giữ bản chụp của 3 phiên bản chưa thu hồi mới nhất; bản cũ hơn bị xóa ở lần phát hành sau.
+
+- Bác sĩ đọc bản chụp, không đọc `analytics` trực tiếp. Mặc định là bản mới nhất còn bản chụp. Quản trị viên luôn đọc `analytics` trực tiếp.
+- Web gửi phiên bản bác sĩ đã chọn trong header `X-Dataset-Version`. `api/dataset_release.py` đổi `analytics.<bảng>` trong câu SQL sang schema bản chụp; bảng không có trong bản chụp (`mart_report_detail` đọc `raw`) vẫn đọc trực tiếp. Response trả lại phiên bản đã dùng trong cùng header. Cache tính riêng theo phiên bản.
+- `GET /dataset-releases` trả bản mới nhất và danh sách phiên bản còn dùng được. Web hỏi lại mỗi phút; khi có bản mới, trang bác sĩ hiện thông báo với hai lựa chọn **Cập nhật** và **Dùng tiếp**. Bấm **Dùng tiếp** thì vẫn cập nhật được sau bằng nút ở thanh bên. Lựa chọn lưu trong `localStorage` của trình duyệt.
+- Phiên bản bị thu hồi hoặc đã bị xóa bản chụp thì không chọn được nữa: web tự chuyển sang bản mới nhất và báo cho bác sĩ.
+
 ## Phạm vi
 
-Release là bản sao các schema `core`, `analytics`, `meta` được `scripts.publish` gửi sang kho dùng chung. Đây là quy trình thay toàn bộ schema như hiện tại, không phải lưu một bản snapshot vật lý độc lập cho mỗi phiên bản. Trạng thái release là lịch sử và cổng phục vụ; thu hồi khóa API bác sĩ sau khi đã có release, nhưng không xóa dữ liệu khỏi PostgreSQL.
+Release là bản sao các schema `core`, `analytics`, `meta` được `scripts.publish` gửi sang kho dùng chung, thay toàn bộ ở mỗi lần phát hành. Riêng dữ liệu bác sĩ có bản chụp theo phiên bản như trên. Trạng thái release là lịch sử và cổng phục vụ; thu hồi khóa API bác sĩ sau khi đã có release, nhưng không xóa dữ liệu khỏi PostgreSQL.

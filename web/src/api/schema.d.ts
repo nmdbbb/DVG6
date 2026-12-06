@@ -4304,7 +4304,7 @@ export interface operations {
     period_explore_period_get: {
         parameters: {
             query?: {
-                months?: "3" | "6";
+                months?: "1" | "3" | "6";
                 /** @description Ngày nhận báo cáo (recvdate) từ, gồm cả ngày này. */
                 recv_from?: string | null;
                 /** @description Ngày nhận báo cáo (recvdate) đến, gồm cả ngày này. */

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pandas as pd
 
+from analysis.noise_scoring import score_symptom_profiles  # noqa: F401 (notebook import từ đây)
 from analysis.notebook_utils import query_df
-from analysis.noise_scoring import score_symptom_profiles
 
 
 def load_symptom_profiles(
@@ -80,3 +80,80 @@ def load_symptom_profiles(
         )
     profiles = matrix.reset_index()
     return profiles, symptoms, prevalence
+
+
+def report_sensitivity(
+    report_key: int, flagged_keys: list[int], rarest_pattern: str | None
+) -> pd.DataFrame:
+    """Độ nhạy của một báo cáo: số báo cáo của từng triệu chứng nó chứa (và cặp hiếm nhất) ở ba mức.
+
+    Cùng định nghĩa với panel "Độ nhạy" của trang Xử lý dữ liệu (`api/services/noise_review.py`):
+    giữ tất cả, bỏ báo cáo này, bỏ mọi báo cáo gắn cờ. Đếm trên toàn bộ core, không chỉ mẫu chấm điểm.
+    Không xóa gì khỏi kho.
+    """
+    keys = [int(k) for k in flagged_keys]
+    total = query_df("SELECT count(*)::bigint AS n FROM core.fct_report").to_pandas()["n"].iloc[0]
+    flagged_total = (
+        query_df(
+            "SELECT count(*)::bigint AS n FROM core.fct_report WHERE report_key = ANY(%s)", [keys]
+        )
+        .to_pandas()["n"]
+        .iloc[0]
+    )
+    symptoms = query_df(
+        """
+        WITH own AS (
+            SELECT DISTINCT fs.symptom_key FROM core.fct_report_symptom fs
+            WHERE fs.report_key = %s AND fs.symptom_key <> -1
+        )
+        SELECT ds.symptom_name AS label,
+               count(DISTINCT fs.report_key)::bigint AS all_reports,
+               count(DISTINCT fs.report_key) FILTER (WHERE fs.report_key = ANY(%s))::bigint AS flagged_reports
+        FROM core.fct_report_symptom fs
+        JOIN own USING (symptom_key)
+        JOIN core.dim_symptom ds ON ds.symptom_key = fs.symptom_key
+        GROUP BY ds.symptom_name
+        """,
+        [int(report_key), keys],
+    ).to_pandas()
+    rows = [
+        {"label": r.label, "all": int(r.all_reports), "flagged": int(r.flagged_reports)}
+        for r in symptoms.itertuples()
+    ]
+    parts = (rarest_pattern or "").split(" + ")
+    if len(parts) == 2:
+        pair = (
+            query_df(
+                """
+            WITH both_symptoms AS (
+                SELECT fs.report_key FROM core.fct_report_symptom fs
+                JOIN core.dim_symptom ds USING (symptom_key) WHERE ds.symptom_name = %s
+                INTERSECT
+                SELECT fs.report_key FROM core.fct_report_symptom fs
+                JOIN core.dim_symptom ds USING (symptom_key) WHERE ds.symptom_name = %s
+            )
+            SELECT count(*)::bigint AS all_reports,
+                   count(*) FILTER (WHERE report_key = ANY(%s))::bigint AS flagged_reports
+            FROM both_symptoms
+            """,
+                [parts[0], parts[1], keys],
+            )
+            .to_pandas()
+            .iloc[0]
+        )
+        if int(pair["all_reports"]):
+            rows.insert(
+                0,
+                {
+                    "label": f"{parts[0]} + {parts[1]}",
+                    "all": int(pair["all_reports"]),
+                    "flagged": int(pair["flagged_reports"]),
+                },
+            )
+    rows.append({"label": "Tổng báo cáo", "all": int(total), "flagged": int(flagged_total)})
+    table = pd.DataFrame(rows)
+    # Báo cáo đang xét chứa mọi triệu chứng/cặp được đo, nên bỏ nó đi thì mỗi số giảm 1.
+    table["bỏ báo cáo này"] = table["all"] - 1
+    table[f"bỏ {int(flagged_total)} gắn cờ"] = table["all"] - table["flagged"]
+    table["đổi tương đối khi bỏ gắn cờ (%)"] = 100 * table["flagged"] / table["all"]
+    return table.rename(columns={"label": "chỉ số", "all": "tất cả"}).drop(columns=["flagged"])

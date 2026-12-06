@@ -61,3 +61,20 @@
 .eda-metric .eda-delta.eda-down { color: var(--series-2); }
 .eda-method { color: var(--text-secondary); font-size: 13px; }
 .eda-method summary { width: fit-content; max-width: 100%; }
+
+/* Trang EDA quản trị: nút chọn workflow trong một phần và dải trạng thái dịch chuyển. */
+.eda-subtabs { display: inline-flex; gap: 2px; margin: 0 0 12px; padding: 3px; border-radius: 8px; background: var(--surface-1); }
+.eda-subtabs a { border-radius: 6px; color: var(--text-secondary); padding: 5px 12px; text-decoration: none; font-size: 14px; }
+.eda-subtabs a[aria-current] { background: var(--page); color: var(--text-primary); font-weight: 600; box-shadow: 0 0 0 1px var(--grid); }
+
+.eda-subtabs { margin: 0 0 12px; }
+.eda-subtabs a { padding: 5px 10px; font-size: 14px; }
+.shift-strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; font-size: 14px; }
+.shift-flagged { color: var(--text-primary); }
+.shift-n { margin-left: auto; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.eda-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.eda-card-head h3 { margin: 0; }
+.eda-card .shift-strip { margin-bottom: 6px; }
+.eda-slope { max-width: 860px; margin: 0 auto; }
+.eda-legend { margin: 0 0 8px; text-align: center; font-size: 12px; color: var(--text-secondary); }
+.eda-legend span { margin-right: 10px; }

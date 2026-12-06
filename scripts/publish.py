@@ -9,6 +9,8 @@ Dashboard vốn chỉ đọc `analytics` + `meta` (role `api_reader`), còn note
 
 Kho chung là **bản sao chỉ-đọc** của warehouse local: mỗi lần publish thay toàn bộ ba schema.
 Không ai sửa trực tiếp trên đó; muốn đổi số liệu thì chạy lại pipeline local rồi publish lại.
+Kèm theo là các schema `release_<version>`: bản chụp analytics theo phiên bản để bác sĩ dùng tiếp
+bản cũ hoặc cập nhật bản mới (docs/data_publishing.md).
 
 Cổng chất lượng (decision #40): chỉ publish khi lần `make quality` gần nhất không có check
 `severity = error` nào fail, và lần chạy đó mới hơn lô nạp gần nhất. Trước đây đây chỉ là quy ước
@@ -18,6 +20,7 @@ trong runbook; giờ lệnh tự từ chối.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -35,7 +38,109 @@ SCHEMAS = ("core", "analytics", "meta")
 # vài triệu dòng. Không đẩy lên kho chung để tiết kiệm dung lượng.
 EXCLUDE_TABLES = ("meta.ingestion_batch_row",)
 
+# Bản chụp dữ liệu bác sĩ theo phiên bản phát hành: mỗi phiên bản có schema `release_<version>`
+# chứa bản sao các bảng analytics. Bác sĩ được chọn dùng tiếp bản cũ hoặc cập nhật bản mới
+# (api/dataset_release.py đổi `analytics.<bảng>` sang schema của bản đã chọn).
+RELEASE_PREFIX = "release_"
+# Số phiên bản chưa thu hồi được giữ bản chụp (mới nhất trước). Bản cũ hơn bị xóa khi publish.
+KEEP_RELEASES = 3
+# View cần chụp thành bảng. mart_report_detail đọc raw (văn bản tự do) nên không chụp: vẫn đọc trực tiếp.
+SNAPSHOT_VIEWS = ("mart_report_allergen",)
+
 app = typer.Typer(add_completion=False)
+
+
+def snapshot_schema(version: str) -> str:
+    """Tên schema của bản chụp. API tính cùng công thức trong SQL (api/dataset_release.py)."""
+    return RELEASE_PREFIX + re.sub(r"[^a-z0-9]+", "_", version.lower()).strip("_")
+
+
+def _release_version(conn: psycopg.Connection) -> str | None:
+    """Phiên bản cần chụp: PUBLISH_VERSION (API truyền vào) hoặc phiên bản đang phát hành ở local."""
+    version = os.environ.get("PUBLISH_VERSION", "").strip()
+    if version:
+        return version
+    row = conn.execute(
+        "select version from meta.dataset_release where status = 'published' limit 1"
+    ).fetchone()
+    return row[0] if row else None
+
+
+def snapshot_release(dsn: str) -> str | None:
+    """Chụp analytics của phiên bản đang phát hành vào schema riêng; xóa bản chụp quá hạn giữ."""
+    with psycopg.connect(dsn) as conn:
+        version = _release_version(conn)
+        if version is None:
+            return None
+        schema = snapshot_schema(version)
+        ident = sql.Identifier(schema)
+        conn.execute(sql.SQL("drop schema if exists {} cascade").format(ident))
+        conn.execute(sql.SQL("create schema {}").format(ident))
+        tables = [
+            r[0]
+            for r in conn.execute(
+                """
+                select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                where n.nspname = 'analytics' and c.relkind in ('r', 'p') order by 1
+                """
+            ).fetchall()
+        ]
+        for table in tables:
+            src = sql.Identifier("analytics", table)
+            dst = sql.Identifier(schema, table)
+            conn.execute(
+                sql.SQL("create table {} (like {} including defaults including indexes)").format(
+                    dst, src
+                )
+            )
+            conn.execute(sql.SQL("insert into {} select * from {}").format(dst, src))
+        for view in SNAPSHOT_VIEWS:
+            conn.execute(
+                sql.SQL("create table {} as select * from {}").format(
+                    sql.Identifier(schema, view), sql.Identifier("analytics", view)
+                )
+            )
+        _grant_release(conn, schema)
+        keep = {
+            snapshot_schema(r[0])
+            for r in conn.execute(
+                """
+                select version from meta.dataset_release
+                where status <> 'revoked' order by created_at desc limit %s
+                """,
+                (KEEP_RELEASES,),
+            ).fetchall()
+        } | {schema}
+        for (name,) in conn.execute(
+            "select nspname from pg_namespace where nspname like %s", (RELEASE_PREFIX + "%",)
+        ).fetchall():
+            if name not in keep:
+                conn.execute(sql.SQL("drop schema {} cascade").format(sql.Identifier(name)))
+    return schema
+
+
+def _grant_release(conn: psycopg.Connection, schema: str) -> None:
+    conn.execute(
+        """
+        do $$ begin
+            if not exists (select from pg_roles where rolname = 'api_reader') then
+                create role api_reader login;
+            end if;
+        end $$
+        """
+    )
+    ident = sql.Identifier(schema)
+    conn.execute(sql.SQL("grant usage on schema {} to api_reader").format(ident))
+    conn.execute(sql.SQL("grant select on all tables in schema {} to api_reader").format(ident))
+
+
+def _release_schemas(dsn: str) -> list[str]:
+    with psycopg.connect(dsn) as conn:
+        rows = conn.execute(
+            "select nspname from pg_namespace where nspname like %s order by 1",
+            (RELEASE_PREFIX + "%",),
+        ).fetchall()
+    return [r[0] for r in rows]
 
 
 def _run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
@@ -137,10 +242,10 @@ def _counts(dsn: str) -> dict[str, int]:
             """
             select n.nspname, c.relname
             from pg_class c join pg_namespace n on n.oid = c.relnamespace
-            where n.nspname = any(%s) and c.relkind in ('r', 'p')
+            where (n.nspname = any(%s) or n.nspname like %s) and c.relkind in ('r', 'p')
             order by 1, 2
             """,
-            (list(SCHEMAS),),
+            (list(SCHEMAS), RELEASE_PREFIX + "%"),
         ).fetchall()
         for schema, table in tables:
             name = f"{schema}.{table}"
@@ -178,6 +283,8 @@ def _apply_grants(target: str) -> None:
         for role, env in (("api_reader", "API_READER_PASSWORD"), ("analyst", "ANALYST_PASSWORD")):
             password = sql.Literal(os.environ.get(env, "change_me")).as_string(conn)
             conn.execute(f"alter role {role} with login password {password}")
+        for schema in _release_schemas(target):
+            _grant_release(conn, schema)
 
 
 @app.command()
@@ -222,6 +329,13 @@ def main(
         typer.secho(f"TỪ CHỐI publish: {reason}", fg="red", err=True)
         sys.exit(1)
 
+    if not dry_run:
+        snapshot = snapshot_release(source)
+        if snapshot:
+            typer.echo(f"Bản chụp cho bác sĩ: {snapshot}")
+    releases = _release_schemas(source)
+    schema_args += [f"--schema={s}" for s in releases]
+
     before = _counts(source)
     typer.echo(f"Local có {len(before)} bảng, {sum(before.values()):,} dòng.")
     if dry_run:
@@ -254,7 +368,8 @@ def main(
 
         # Thay toàn bộ: kho chung là bản sao của local, không phải nơi tích lũy riêng.
         typer.echo("Xóa schema cũ trên kho chung…")
-        drops = "".join(f'drop schema if exists "{s}" cascade;\n' for s in SCHEMAS)
+        stale = _release_schemas(target)
+        drops = "".join(f'drop schema if exists "{s}" cascade;\n' for s in (*SCHEMAS, *stale))
         _run(["psql", "--dbname", target, "-v", "ON_ERROR_STOP=1", "-q", "-c", drops])
 
         typer.echo("Nạp dữ liệu…")

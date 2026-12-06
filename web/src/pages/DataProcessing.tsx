@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as echarts from 'echarts';
 import { apiGetJson, apiPostJson } from '../api/client';
 import { Chart } from '../components/Chart';
+import { NoiseSensitivity } from '../components/admin/NoiseSensitivity';
 import { StatusBadge } from '../components/QualityBadge';
 import { fmtDateTime } from '../lib/format';
 import type { chartTokens } from '../lib/theme';
@@ -380,6 +381,7 @@ export function DataProcessing() {
                     </>
                   )}
                 </div>
+                <NoiseSensitivity reportKey={selectedNoisePoint.report_key} runId={noise.run_id} />
               </section>
             ) : <p className="muted">Chưa chọn điểm nào. Nhấn vào một điểm trên biểu đồ để mở chi tiết tại đây.</p>}
             {!noise.points.some((point) => point.is_flagged) && <p className="muted">Không có hồ sơ vượt ngưỡng rà soát trong mẫu này.</p>}

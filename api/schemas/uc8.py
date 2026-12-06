@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 UC8Version = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
 UC8Flag = Literal["HOSPITAL", "L_THREAT", "DISABLE", "DIED", "X_STAY", "BIRTH_DEFECT"]
@@ -122,3 +122,132 @@ class UC8Contributor(BaseModel):
 class UC8ContributorPage(BaseModel):
     total: int
     reports: list[UC8Contributor]
+
+
+UC8Category = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class UC8PredictionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    age_group: UC8Category = "UNKNOWN"
+    sex: UC8Category = "UNKNOWN"
+    manufacturer: UC8Category
+    dose: UC8Category = "UNKNOWN"
+    onset_days: int | None = Field(
+        default=None,
+        ge=0,
+        description="Số ngày từ tiêm đến khởi phát. Bỏ trống khi chưa rõ.",
+    )
+    symptom_count: int = Field(
+        ge=0,
+        description="Số thuật ngữ MedDRA còn lại sau khi lọc các thuật ngữ nêu trực tiếp kết cục.",
+    )
+
+
+class UC8WorkerRequest(UC8PredictionRequest):
+    version: UC8Version
+
+
+class UC8Contribution(BaseModel):
+    """Đóng góp của một đặc điểm vào điểm: log-odds của nhóm báo cáo so với nhóm tham chiếu (0 nếu trùng)."""
+
+    feature: str
+    category: str
+    reference: str
+    log_odds: float
+    odds_ratio: float
+
+
+class UC8Prediction(BaseModel):
+    version: UC8Version
+    target: Literal["recorded_serious_outcome_flag"] = "recorded_serious_outcome_flag"
+    score: float = Field(ge=0, le=1)
+    threshold: float = Field(ge=0, le=1)
+    predicted_serious_flag: bool
+    # Giải thích: điểm = sigmoid(intercept + tổng log_odds các đặc điểm). intercept là hồ sơ tham chiếu.
+    intercept: float | None = None
+    contributions: list[UC8Contribution] = []
+
+
+class UC8Coefficient(BaseModel):
+    feature: str
+    category: str
+    reference: str
+    log_odds: float
+    odds_ratio: float
+
+
+class UC8DensityFeature(BaseModel):
+    """kde: mật độ trên lưới x; categorical: tỷ lệ từng nhóm. serious/other theo nhãn nghiêm trọng trên tập train."""
+
+    kind: Literal["kde", "categorical"]
+    x: list[float] = []
+    categories: list[str] = []
+    serious: list[float]
+    other: list[float]
+    missing: dict[str, float] | None = None
+
+
+class UC8Density(BaseModel):
+    reports: int
+    serious: int
+    bandwidth: str
+    features: dict[str, UC8DensityFeature]
+    # Tỷ lệ từng nhóm mô hình dùng trên tập train (mốc đo lệch phân phối).
+    profile: dict[str, dict[str, float]] | None = None
+
+
+class UC8ModelInfo(BaseModel):
+    """Mô hình nạp từ tệp trọng số (không kèm kết quả kiểm định)."""
+
+    version: UC8Version
+    threshold: float = Field(ge=0, le=1)
+    intercept: float
+    levels: dict[str, list[str]]
+    coefficients: list[UC8Coefficient]
+    density: UC8Density | None = None
+
+
+class UC8BatchRequest(BaseModel):
+    version: UC8Version
+    records: list[UC8PredictionRequest] = Field(max_length=200_000)
+
+
+class UC8BatchScores(BaseModel):
+    version: UC8Version
+    threshold: float
+    scores: list[float]
+
+
+class UC8ScoreBin(BaseModel):
+    start: float
+    end: float
+    reports: int
+    recorded_serious: int
+
+
+class UC8ModelLevel(BaseModel):
+    feature: str
+    category: str
+    reports: int
+    recorded_serious: int
+    predicted_serious: int
+    mean_score: float
+
+
+class UC8LiveSummary(BaseModel):
+    """Áp mô hình đang nạp lên báo cáo COVID-19 của kỳ đang xem."""
+
+    model: UC8ModelInfo
+    start: date | None
+    end: date | None
+    reports: int
+    recorded_serious: int
+    predicted_serious: int
+    mean_score: float | None
+    roc_auc: float | None
+    confusion_matrix: UC8Confusion
+    bins: list[UC8ScoreBin]
+    levels: list[UC8ModelLevel]
+

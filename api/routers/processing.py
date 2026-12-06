@@ -17,7 +17,7 @@ from sqlalchemy import Connection, text
 
 from api.deps import engine, get_conn, require_role
 from api.schemas.common import envelope
-from api.services.noise_review import build_noise_review
+from api.services.noise_review import build_noise_review, build_report_sensitivity
 from common.db import assert_local
 
 logger = logging.getLogger(__name__)
@@ -284,6 +284,24 @@ def noise_review_report_detail(report_key: int, conn: Connection = Depends(get_c
     if row is None:
         raise HTTPException(404, "Không tìm thấy báo cáo trong dữ liệu analytics hiện tại.")
     return envelope(dict(row), "noise review report detail")
+
+
+@router.get("/noise-review/report/{report_key}/sensitivity")
+def noise_review_report_sensitivity(report_key: int, conn: Connection = Depends(get_conn)):
+    """Độ nhạy của các chỉ số báo cáo này tham gia: giữ tất cả, bỏ báo cáo này, bỏ mọi báo cáo gắn cờ."""
+    with _noise_lock:
+        if _noise_state["status"] != "success":
+            raise HTTPException(409, "Chưa có kết quả rà soát noise.")
+        points = list(_noise_state["points"])
+    flagged = [int(p["report_key"]) for p in points if p["is_flagged"]]
+    point = next((p for p in points if int(p["report_key"]) == report_key), None)
+    try:
+        data = build_report_sensitivity(
+            conn, report_key, flagged, point["rarest_pattern_in_report"] if point else None
+        )
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return envelope(data, "analytics.mart_report, analytics.mart_report_symptom, noise review")
 
 
 @router.post("/noise-review", status_code=202)

@@ -9,8 +9,8 @@ from fastapi import Depends, FastAPI
 from pydantic import BaseModel
 from sqlalchemy import Connection, text
 
-from api import warmup
-from api.deps import get_conn
+from api import dataset_release, model_store, warmup
+from api.deps import engine, get_conn
 from api.routers import (
     admin,
     analysis,
@@ -18,6 +18,7 @@ from api.routers import (
     catalog,
     chat,
     craft,
+    dataset_releases,
     doctor,
     doctor_analytics,
     doctor_monitoring,
@@ -25,17 +26,20 @@ from api.routers import (
     explore,
     ingestion,
     meta,
+    models,
     processing,
     publishing,
     review,
     surveillance,
 )
+from api.services import model_jobs
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Làm nóng cache Khám phá ở luồng nền: startup không phải chờ."""
     started = warmup.start()
+    model_jobs.recover()
     yield
     if started:
         started[1].set()
@@ -48,7 +52,13 @@ app = FastAPI(
     description="Đọc schema analytics và meta. Mọi response bọc trong {data, meta}.",
 )
 
+dataset_release.install(engine)
+app.add_middleware(dataset_release.DatasetReleaseMiddleware, engine=engine)
+app.add_middleware(model_store.ModelVersionMiddleware)
+
 app.include_router(auth.router)
+app.include_router(dataset_releases.router)
+app.include_router(dataset_releases.model_router)
 app.include_router(meta.router)
 app.include_router(ingestion.router)
 app.include_router(processing.router)
@@ -63,6 +73,7 @@ app.include_router(doctor_analytics.router)
 app.include_router(doctor_monitoring.router)
 app.include_router(review.router)
 app.include_router(admin.router)
+app.include_router(models.router)
 app.include_router(chat.router)
 app.include_router(craft.router)
 

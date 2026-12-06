@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { apiGet } from '../api/client';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -43,17 +43,46 @@ function selectFilter(param: string, label: string, dim: string, rows: DimRow[] 
 export function Explore() {
   const { session } = useAuth();
   const { search } = useLocation();
-  return session?.role === 'doctor' ? <Navigate to={surveillanceAnalysisLocation(search, 'A0')} replace /> : <ExplorePage />;
+  return session?.role === 'doctor' ? <Navigate to={surveillanceAnalysisLocation(search, 'A0')} replace /> : (
+    <ExploreShell
+      tabs={TABS}
+      title="Phân tích mở rộng"
+      subtitle="Số báo cáo và phần trăm trong nhóm. Không phải tỷ lệ mắc trên người tiêm."
+      tabLabel={(item) => `${item.id !== 'noise' ? `${item.id} · ` : ''}${item.title}`}
+      render={(id) => (isExtraWorkflow(id) ? <ExtraEdaTab workflow={id} /> : <EdaTab workflow={id as (typeof EDA_TABS)[number]['id']} />)}
+    />
+  );
 }
 
-function ExplorePage() {
+export interface ShellTab {
+  id: string;
+  title: string;
+}
+
+/**
+ * Khung dùng chung của các trang EDA: bộ lọc, kỳ hiệu lực, context cho card và thanh tab (`?eda=`).
+ * Tab có id `A0` được nạp thêm trend/summary. `compact` bỏ các dòng chú thích phụ.
+ */
+export function ExploreShell({ tabs, title, subtitle, tabLabel = (t) => t.title, render, compact = false, periodOnly = false, aside, embedded = false }: {
+  tabs: ShellTab[];
+  title: string;
+  subtitle?: string;
+  tabLabel?: (tab: ShellTab) => string;
+  render: (id: string) => ReactNode;
+  compact?: boolean;
+  /** Chỉ giữ ô ngày trên thanh lọc. */
+  periodOnly?: boolean;
+  aside?: ReactNode;
+  /** Nhúng vào trang khác: bỏ phần tiêu đề. */
+  embedded?: boolean;
+}) {
   const { params, filters, applied, pending, setParam, setMany, clear, hasAny } = useExploreFilters();
   const technical = useCan('technicalNames');
-  const tab = TABS.find((item) => item.id === params.get('eda')) ?? EDA_TABS[0];
+  const tab = tabs.find((item) => item.id === params.get('eda')) ?? tabs[0];
 
   // 1) Kỳ hiệu lực: gọi một lần, rồi truyền khoảng ngày tường minh cho MỌI card => cả trang chỉ có một kỳ.
   const period = useApi(
-    () => apiGet('/explore/period', { query: { recv_from: applied.recv_from, recv_to: applied.recv_to, months: '3' } }),
+    () => apiGet('/explore/period', { query: { recv_from: applied.recv_from, recv_to: applied.recv_to, months: '1' } }),
     `period:${applied.recv_from ?? ''}:${applied.recv_to ?? ''}`,
   );
   const per = period.data?.data;
@@ -131,10 +160,10 @@ function ExplorePage() {
 
   return (
     <ExploreContext.Provider value={ctx}>
-      <div className="explore-head">
+      {!embedded && <div className="explore-head">
         <div>
-          <h1>Phân tích mở rộng</h1>
-          <p className="sub">Số báo cáo và phần trăm trong nhóm. Không phải tỷ lệ mắc trên người tiêm.</p>
+          <h1>{title}</h1>
+          {subtitle && <p className="sub">{subtitle}</p>}
         </div>
         <div className="explore-asof">
           {period.data?.meta.as_of && (
@@ -143,13 +172,16 @@ function ExplorePage() {
               {per?.data_min && per.data_max && <> · Dữ liệu báo cáo {fmtDay(per.data_min)}–{fmtDay(per.data_max)}</>}
             </div>
           )}
-          <div>
-            Bộ lọc ngày dùng ngày nhận báo cáo{technical ? ' (recvdate)' : ''}, không phải ngày nạp dữ liệu.
-          </div>
+          {aside}
+          {!compact && (
+            <div>
+              Bộ lọc ngày dùng ngày nhận báo cáo{technical ? ' (recvdate)' : ''}, không phải ngày nạp dữ liệu.
+            </div>
+          )}
         </div>
-      </div>
+      </div>}
 
-      <FilterBar sticky filters={filterDefs} onClear={clear} canClear={hasAny}>
+      <FilterBar sticky filters={periodOnly ? filterDefs.slice(0, 2) : filterDefs} onClear={clear} canClear={hasAny}>
         {pending && <span className="explore-pending">Đang cập nhật…</span>}
       </FilterBar>
       {dateRangeBad && (
@@ -169,20 +201,20 @@ function ExplorePage() {
           {per.previous.start && per.previous.end && per.data_min && per.data_max &&
             per.previous.start >= per.data_min && per.current.end <= per.data_max &&
             <>, so với {fmtRange(per.previous.start, per.previous.end)}</>}{' '}
-          <small>{userRange ? '(theo bộ lọc ngày)' : '(mặc định theo dữ liệu hiện có)'} · áp dụng cho mọi biểu đồ bên dưới</small>
+          {!compact && <small>{userRange ? '(theo bộ lọc ngày)' : '(mặc định theo dữ liệu hiện có)'} · áp dụng cho mọi biểu đồ bên dưới</small>}
         </p>
       )}
       {noData && <p className="muted">Kho chưa có báo cáo VAERS nào. Chạy pipeline nạp dữ liệu trước.</p>}
 
       <nav className="eda-tabs" aria-label="Các phân tích EDA">
-        {TABS.map((item) => {
+        {tabs.map((item) => {
           const next = new URLSearchParams(params);
           next.set('eda', item.id);
           return <Link key={item.id} to={{ search: next.toString() }}
-            aria-current={tab.id === item.id ? 'page' : undefined}>{item.id !== 'noise' && `${item.id} · `}{item.title}</Link>;
+            aria-current={tab.id === item.id ? 'page' : undefined}>{tabLabel(item)}</Link>;
         })}
       </nav>
-      {!dateRangeBad && <ErrorBoundary key={tab.id} title={tab.title}>{isExtraWorkflow(tab.id) ? <ExtraEdaTab workflow={tab.id} /> : <EdaTab workflow={tab.id} />}</ErrorBoundary>}
+      {!dateRangeBad && <ErrorBoundary key={tab.id} title={tab.title}>{render(tab.id)}</ErrorBoundary>}
     </ExploreContext.Provider>
   );
 }

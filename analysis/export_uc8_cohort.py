@@ -1,7 +1,9 @@
 """Export one row per canonical VAERS report for the offline UC8 study."""
+import argparse
 import csv
 import json
 import sys
+from datetime import date
 
 from sqlalchemy import text
 
@@ -57,26 +59,41 @@ from analytics.mart_report r
 left join analytics.mart_report_detail d using (report_key)
 left join vaccine v using (report_key)
 left join terms t using (report_key)
-where r.recvdate between date '2021-01-01' and date '2021-12-31'
+where r.recvdate between :start and :end
 order by r.report_key
 """
 
 
+def write_cohort(conn, start, end, stream) -> int:
+    """Ghi cohort (CSV) cho khoảng ngày nhận [start, end]; trả số báo cáo."""
+    result = conn.execution_options(yield_per=20_000).execute(
+        text(EXPORT), {"direct_outcome": DIRECT_OUTCOME, "start": start, "end": end}
+    )
+    writer = csv.writer(stream)
+    writer.writerow(result.keys())
+    count = 0
+    for row in result:
+        writer.writerow(row)
+        count += 1
+    return count
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--start", type=date.fromisoformat, default=date(2021, 1, 1))
+    parser.add_argument("--end", type=date.fromisoformat, default=date(2021, 12, 31))
+    args = parser.parse_args()
     with engine.connect() as conn:
         conn.exec_driver_sql("set transaction isolation level repeatable read, read only")
         conn.exec_driver_sql("set local statement_timeout = '180s'")
         batches = conn.execute(text("""
             select distinct r.batch_id, b.source_name, b.finished_at
             from analytics.mart_report r join meta.ingestion_batch b on b.batch_id = r.batch_id
-            where r.recvdate between date '2021-01-01' and date '2021-12-31'
-        """)).mappings().all()
+            where r.recvdate between :start and :end
+        """), {"start": args.start, "end": args.end}).mappings().all()
         print(json.dumps({"source_batches": [dict(row) for row in batches], "term_exclusion": DIRECT_OUTCOME},
                          default=str), file=sys.stderr)
-        result = conn.execution_options(yield_per=20_000).execute(text(EXPORT), {"direct_outcome": DIRECT_OUTCOME})
-        writer = csv.writer(sys.stdout)
-        writer.writerow(result.keys())
-        writer.writerows(result)
+        write_cohort(conn, args.start, args.end, sys.stdout)
 
 
 if __name__ == "__main__":

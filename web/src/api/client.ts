@@ -69,6 +69,18 @@ export function setAuthBridge(b: AuthBridge): void {
   bridge = b;
 }
 
+// Phiên bản dữ liệu bác sĩ đã chọn (lib/datasetRelease.ts). API đọc bản chụp của phiên bản này.
+let modelVersions: Record<string, string | undefined> = {};
+/** Phiên bản mô hình bác sĩ đang dùng (uc8, clusters); thiếu = bản đang công bố. */
+export function setModelVersions(versions: Record<string, string | undefined>): void {
+  modelVersions = versions;
+}
+
+let datasetVersion: string | undefined;
+export function setDatasetVersion(version: string | undefined): void {
+  datasetVersion = version;
+}
+
 /** Lấy `detail` tiếng Việt từ body lỗi của FastAPI; không có thì dùng mã trạng thái. */
 async function errorOf(res: Response): Promise<ApiError> {
   let detail = `${res.status} ${res.statusText}`;
@@ -89,6 +101,9 @@ async function send(url: string, init: RequestInit = {}, isLogin = false): Promi
   const headers = new Headers(init.headers);
   const token = bridge.getToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (datasetVersion) headers.set('X-Dataset-Version', datasetVersion);
+  if (modelVersions.uc8) headers.set('X-Model-UC8', modelVersions.uc8);
+  if (modelVersions.clusters) headers.set('X-Model-Clusters', modelVersions.clusters);
   const res = await fetch(url, { ...init, headers });
   if (!res.ok) {
     if (res.status === 401 && !isLogin) bridge.onUnauthorized();

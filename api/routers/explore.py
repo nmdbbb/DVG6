@@ -295,7 +295,7 @@ def trend(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn
     response_model=Envelope[PeriodInfo],
     summary="Kỳ hiệu lực của trang Khám phá (kỳ hiện tại và kỳ liền trước)",
     description=(
-        "Khoảng `recvdate` của trang. Mặc định là 6 tháng đủ gần nhất; dùng months=3 cho các tab EDA. Kỳ "
+        "Khoảng `recvdate` của trang. Mặc định là 6 tháng đủ gần nhất; các trang Tổng quan dùng months=1 (tháng đủ gần nhất so với tháng liền trước). Kỳ "
         "liền trước; có `recv_from`/`recv_to` thì dùng chúng (thiếu một đầu thì lấy biên dữ liệu), kỳ lẻ thì kỳ trước "
         "dài bằng số ngày. Trang gọi endpoint này trước rồi truyền khoảng ngày tường minh cho mọi endpoint khác để "
         "chỉ có một kỳ trên cả trang. `recvdate` là ngày VAERS nhận báo cáo, khác thời điểm ta nạp dữ liệu (`meta.as_of`)."
@@ -304,7 +304,7 @@ def trend(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn
 def period(
     f: Filters = Depends(get_filters),
     conn: Connection = Depends(get_conn),
-    months: Literal["3", "6"] = "6",
+    months: Literal["1", "3", "6"] = "6",
 ):
     data, as_of = run_cached(
         conn,

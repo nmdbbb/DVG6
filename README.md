@@ -223,7 +223,7 @@ Mỗi vai: mục tiêu, việc cụ thể theo mốc, ai cần phối hợp, và
 **Mục tiêu:** trả lời câu hỏi nghiên cứu bằng phân tích tái tạo được, kèm hình đủ chất lượng đưa thẳng vào báo cáo.
 
 **Việc chính**
-- Notebook tham chiếu visualization dashboard nằm trong `analysis/notebooks/frontend/`; phân tích đặc trưng/mối liên hệ cho model nằm trong `analysis/notebooks/backend/`. Cả hai đọc warehouse bằng role `analyst` (`ANALYST_PASSWORD`). Xem [dashboard_analysis_contract.md](docs/dashboard_analysis_contract.md) để biết cách các notebook được dùng và giới hạn hiện tại.
+- Notebook được tổ chức theo trang web: `analysis/notebooks/admin_eda/` (trang EDA quản trị), `analysis/notebooks/data_processing/` (rà soát nhiễu, độ nhạy), `analysis/notebooks/doctor/` (A0–A12 của trang bác sĩ). Tất cả đọc warehouse bằng role `analyst` (`ANALYST_PASSWORD`). Xem [dashboard_analysis_contract.md](docs/dashboard_analysis_contract.md) để biết cách các notebook được dùng và giới hạn hiện tại.
 - Kiểm giả định mô hình (phân phối phần dư, đa cộng tuyến, phương sai sai số…) và ghi kết quả kiểm ngay trong notebook.
 - Kết quả dự kiến phục vụ API `/analysis/*` cần được materialize vào `analytics` với snapshot/version, `as_of`, cửa sổ thời gian, mẫu số và lineage; notebook hiện mới lưu artifact cục bộ.
 - Xuất hình và bảng cho báo cáo vào `analysis/reports/`.

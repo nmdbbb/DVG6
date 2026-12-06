@@ -17,6 +17,8 @@ from dataclasses import asdict, is_dataclass
 from datetime import date, datetime
 from typing import Any
 
+from api.dataset_release import current_version
+
 TTL_SECONDS = 600
 MAX_ITEMS = 256
 WAIT_SECONDS = 60
@@ -36,7 +38,8 @@ def make_key(endpoint: str, params: Any, as_of: datetime | None) -> str:
     """Tham số None bị bỏ để `?sex=` và không có `sex` cho cùng một khóa."""
     d = asdict(params) if is_dataclass(params) else dict(params)
     clean = {k: _norm(v) for k, v in d.items() if v is not None}
-    return json.dumps([endpoint, clean, _norm(as_of)], sort_keys=True, default=str)
+    # Bác sĩ đọc bản chụp theo phiên bản phát hành: mỗi phiên bản một khóa riêng.
+    return json.dumps([endpoint, clean, _norm(as_of), current_version()], sort_keys=True, default=str)
 
 
 def _fresh(key: str, now: float) -> tuple[bool, Any]:

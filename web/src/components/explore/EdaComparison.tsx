@@ -21,10 +21,10 @@ type Row = Schemas['EdaMeasure'];
 type Section = Schemas['EdaSection'];
 type Result = Schemas['EdaComparison'];
 export type Workflow = paths['/explore/eda-comparison/{workflow}']['get']['parameters']['path']['workflow'];
-type Group = NonNullable<NonNullable<paths['/explore/eda-comparison/{workflow}']['get']['parameters']['query']>['group']>;
+export type Group = NonNullable<NonNullable<paths['/explore/eda-comparison/{workflow}']['get']['parameters']['query']>['group']>;
 type Patch = Partial<SharedQuery> & { co_symptom?: string; onset_band?: string };
 
-const GROUPS: Group[] = ['age_group', 'sex', 'manufacturer', 'product', 'dose_series', 'report_year'];
+export const GROUPS: Group[] = ['age_group', 'sex', 'manufacturer', 'product', 'dose_series', 'report_year'];
 const MFR = ['PFIZER-BIONTECH', 'MODERNA', 'JANSSEN'] as const;
 const EPSILON = 0.12;
 export const EDA_TABS: { id: Workflow; title: string }[] = [
@@ -36,7 +36,7 @@ export const EDA_TABS: { id: Workflow; title: string }[] = [
   { id: 'A12', title: 'Theo nhóm' },
 ];
 
-function rate(n: number, total: number) {
+export function rate(n: number, total: number) {
   return total ? 100 * n / total : null;
 }
 
@@ -89,7 +89,7 @@ function drillPatch(workflow: Workflow, section: Section, row: Row, group: Group
   return undefined;
 }
 
-function PairsChart({ title, labels, current, previous, unit = '%', horizontal = false }: {
+export function PairsChart({ title, labels, current, previous, unit = '%', horizontal = false }: {
   title: string; labels: string[]; current: (number | null)[]; previous: (number | null)[]; unit?: string; horizontal?: boolean;
 }) {
   return <Chart ariaLabel={title} height={horizontal ? Math.max(240, 38 * labels.length + 74) : 255} option={(t) => {
@@ -152,7 +152,7 @@ function OutcomeDistribution({ rows }: { rows: Row[] }) {
     previous={rows.map((row) => rate(row.previous, row.previous_total))} />;
 }
 
-function FrequencyCurrent({ data, q, totalOnly }: { data: Result; q: PageQuery; totalOnly: boolean }) {
+function FrequencyCurrent({ data, q, totalOnly, compact = false }: { data: Result; q: PageQuery; totalOnly: boolean; compact?: boolean }) {
   const rows = data.sections[0]?.rows ?? [];
   if (!rows.length) return <p>Không có biến cố trong kỳ đang xem.</p>;
   const values = new Map(data.split.map((r) => [JSON.stringify([r.symptom, r.manufacturer]), r.reports]));
@@ -160,7 +160,7 @@ function FrequencyCurrent({ data, q, totalOnly }: { data: Result; q: PageQuery; 
     <h3>{totalOnly ? 'Biến cố được báo cáo' : 'Số báo cáo theo biến cố và hãng'}</h3>
     {totalOnly ? <EdaBars title="Số báo cáo theo biến cố trong kỳ đang xem"
       rows={rows.map((row) => ({ label: symptomDisplayName(row.key), value: row.current }))}
-      unit="count" axisName="Số báo cáo" /> : <><p className="muted">Mỗi đoạn cột đếm mã báo cáo duy nhất của hãng. Một báo cáo có thể được ghi ở nhiều hãng. Cột tổng trong bảng đếm mỗi mã báo cáo một lần.</p>
+      unit="count" axisName="Số báo cáo" /> : <>{!compact && <p className="muted">Mỗi đoạn cột đếm mã báo cáo duy nhất của hãng. Một báo cáo có thể được ghi ở nhiều hãng. Cột tổng trong bảng đếm mỗi mã báo cáo một lần.</p>}
     <Chart ariaLabel="Biểu đồ số báo cáo theo hãng" height={Math.max(230, rows.length * 28 + 55)} option={(t) => ({
       color: [t.series1, t.series2, t.series3],
       grid: { left: 8, right: 20, top: 36, bottom: 18, containLabel: true },
@@ -182,8 +182,8 @@ function FrequencyCurrent({ data, q, totalOnly }: { data: Result; q: PageQuery; 
   </div>;
 }
 
-function CurrentGroups({ data, group, q, focus, onFocus }: {
-  data: Result; group: Group; q: PageQuery; focus?: string; onFocus: (key: string) => void;
+function CurrentGroups({ data, group, q, focus, onFocus, compact = false }: {
+  data: Result; group: Group; q: PageQuery; focus?: string; onFocus: (key: string) => void; compact?: boolean;
 }) {
   const selected = data.sections.find((section) => section.key === focus) ?? data.sections[0];
   const rows = selected?.rows.filter((row) => row.current_total > 0)
@@ -199,7 +199,7 @@ function CurrentGroups({ data, group, q, focus, onFocus }: {
 
   return <div className="card eda-card">
     <h3>{symptomDisplayName(selected.key)} theo {dimension.toLocaleLowerCase('vi')}</h3>
-    <p className="muted chart-copy">Tỷ trọng tính trên tổng số báo cáo của từng nhóm.</p>
+    {!compact && <p className="muted chart-copy">Tỷ trọng tính trên tổng số báo cáo của từng nhóm.</p>}
     {data.sections.length > 1 && <label className="eda-selector">Biến cố
       <select aria-label="Biến cố trên biểu đồ" value={selected.key} onChange={(e) => onFocus(e.target.value)}>
         {data.sections.map((section) => <option key={section.key} value={section.key}>{symptomLabel(section.key)}</option>)}
@@ -233,9 +233,9 @@ function CurrentGroups({ data, group, q, focus, onFocus }: {
   </div>;
 }
 
-const groupOrder = new Intl.Collator('vi', { numeric: true });
+export const groupOrder = new Intl.Collator('vi', { numeric: true });
 
-function compositionLabel(group: string, key: string) {
+export function compositionLabel(group: string, key: string) {
   if (group === 'manufacturer' && key === 'MULTIPLE') return 'Nhiều hãng';
   if (group === 'manufacturer' && key === 'OTHER') return 'Hãng khác';
   return valueLabel(group, key);
@@ -268,13 +268,59 @@ function Composition({ section }: { section: Section }) {
   </div>;
 }
 
-function CompareOne({ workflow, group, data, section, q }: { workflow: Workflow; group: Group; data: Result; section: Section; q: PageQuery }) {
+/** Cỡ mẫu của một phép đo PSI và ngưỡng tối thiểu (thử nghiệm, chưa hiệu chỉnh). */
+function sampleSize(workflow: Workflow, data: Result, section: Section) {
+  const minN = workflow === 'A12' ? 100 : 200;
+  const baseN = workflow === 'A12' ? data.previous_reports ?? 0 : section.rows[0]?.previous_total ?? 0;
+  const currentN = workflow === 'A12' ? data.current_reports : section.rows[0]?.current_total ?? 0;
+  return { minN, baseN, currentN, sufficient: Math.min(baseN, currentN) >= minN };
+}
+
+export type ShiftState = 'review' | 'ok' | 'insufficient' | 'unavailable';
+export interface ShiftSummary {
+  state: ShiftState;
+  /** Phép đo vượt ngưỡng, đã gắn nhãn hiển thị. */
+  flagged: string[];
+  checked: number;
+  baseN: number | null;
+  currentN: number;
+}
+
+/** Gộp trạng thái PSI của mọi phép đo trong một workflow, cùng quy tắc với bảng "Chỉ số dịch chuyển". */
+export function summarizeShift(workflow: Workflow, data: Result, group: Group, only?: string[]): ShiftSummary {
+  if (only) data = { ...data, sections: data.sections.filter((s) => only.includes(s.key)) };
+  const base = { flagged: [] as string[], checked: 0, baseN: data.previous_reports ?? null, currentN: data.current_reports };
+  if (!data.previous || !data.sections.length) return { ...base, state: 'unavailable' };
+  let anySufficient = false;
+  for (const section of data.sections) {
+    if (!sampleSize(workflow, data, section).sufficient) continue;
+    anySufficient = true;
+    const focus = workflow === 'A0' ? section.key : group;
+    const sectionLabel = workflow === 'A0' ? DIM_LABEL[section.key] ?? 'Kết cục' : symptomDisplayName(section.key);
+    const rowLabel = (row: Row) => row.pair ? row.pair.map(symptomDisplayName).join(' × ') : shown(row.key, workflow, focus);
+    const multi = ['A9', 'A10', 'A12'].includes(workflow) && data.sections.length > 1;
+    if (section.psi != null) {
+      base.checked += 1;
+      if (section.psi > EPSILON) base.flagged.push(sectionLabel);
+    } else {
+      for (const row of section.rows) {
+        if (row.psi == null) continue;
+        base.checked += 1;
+        if (row.psi > EPSILON) base.flagged.push(multi ? `${sectionLabel}: ${rowLabel(row)}` : rowLabel(row));
+      }
+    }
+  }
+  if (!anySufficient) return { ...base, state: 'insufficient' };
+  if (!base.checked) return { ...base, state: 'unavailable' };
+  return { ...base, state: base.flagged.length ? 'review' : 'ok' };
+}
+
+function CompareOne({ workflow, group, data, section, q, compact = false }: {
+  workflow: Workflow; group: Group; data: Result; section: Section; q: PageQuery; compact?: boolean;
+}) {
   const { rows } = section;
   const counts = workflow === 'A1';
-  const minN = workflow === 'A12' ? 100 : 200;
-  const baseN = workflow === 'A12' ? data.previous_reports ?? 0 : rows[0]?.previous_total ?? 0;
-  const currentN = workflow === 'A12' ? data.current_reports : rows[0]?.current_total ?? 0;
-  const sufficient = Math.min(baseN, currentN) >= minN;
+  const { minN, sufficient } = sampleSize(workflow, data, section);
   const focus = workflow === 'A0' ? section.key : group;
   const measureName = workflow === 'A0' || workflow === 'A12' ? DIM_LABEL[focus] : workflow === 'A9' ? 'Khởi phát' :
     workflow === 'A10' ? 'Kết cục' : workflow === 'A11' ? 'Cặp triệu chứng' : 'Biến cố';
@@ -320,7 +366,7 @@ function CompareOne({ workflow, group, data, section, q }: { workflow: Workflow;
     {workflow === 'A12' && rows.length > 0 && <details className="eda-details eda-method">
       <summary>Phân bố tỷ trọng giữa các nhóm</summary><CohortHistogram rows={rows} />
     </details>}
-    <details className="eda-details eda-method">
+    {!compact && <details className="eda-details eda-method">
       <summary>Chỉ số dịch chuyển (PSI)</summary>
       <p className="muted">Ngưỡng thử nghiệm {fmtInt(EPSILON)}. Cần tối thiểu {minN} báo cáo ở mỗi kỳ theo mẫu số dùng cho phép đo.</p>
       {!sufficient ? <p>Chưa đủ mẫu.</p> : (section.psi != null ?
@@ -328,7 +374,7 @@ function CompareOne({ workflow, group, data, section, q }: { workflow: Workflow;
         psiRows.length ? <ul className="review-pairs">{psiRows.map((row) => (
           <li key={row.key}><span>{rowLabel(row)}</span><strong>{fmtInt(Number(row.psi!.toFixed(3)))} · {row.psi! > EPSILON ? 'Vượt ngưỡng' : 'Trong ngưỡng'}</strong></li>
         ))}</ul> : <p>Chưa tính được PSI cho phép đo này.</p>)}
-    </details>
+    </details>}
   </div>;
 }
 
@@ -341,8 +387,8 @@ const METHOD: Record<Workflow, string> = {
   A12: 'Mẫu số là tổng báo cáo trong từng nhóm. Một báo cáo có thể ghi nhiều hãng, sản phẩm hoặc mũi. Các nhóm ngoài 10 nhóm lớn nhất được gộp vào Khác.',
 };
 
-function Comparison({ workflow, data, group, q, focus, onFocus }: {
-  workflow: Workflow; data: Result; group: Group; q: PageQuery; focus?: string; onFocus?: (key: string) => void;
+function Comparison({ workflow, data, group, q, focus, onFocus, compact = false }: {
+  workflow: Workflow; data: Result; group: Group; q: PageQuery; focus?: string; onFocus?: (key: string) => void; compact?: boolean;
 }) {
   const [key, setKey] = useState(data.sections[0]?.key);
   if (!data.previous) return <p className="card eda-card">Kho chưa bao phủ đủ kỳ liền trước để so sánh khoảng ngày này.</p>;
@@ -350,10 +396,10 @@ function Comparison({ workflow, data, group, q, focus, onFocus }: {
   const multiple = ['A9', 'A10', 'A12'].includes(workflow) && data.sections.length > 1;
   const sections = multiple ? [data.sections.find((s) => s.key === (focus ?? key)) ?? data.sections[0]] : data.sections;
   return <>
-    <dl className="eda-periods">
+    {!compact && <dl className="eda-periods">
       <div><dt>Kỳ đang xem</dt><dd>{compareLabel(data.current)}</dd></div>
       <div><dt>Kỳ trước</dt><dd>{compareLabel(data.previous)}</dd></div>
-    </dl>
+    </dl>}
     {workflow === 'A0' && <p>
       {fmtInt(data.current_reports)} báo cáo ở kỳ đang xem và {fmtInt(data.previous_reports)} báo cáo ở kỳ trước
       {' '}({signed(data.current_reports - (data.previous_reports ?? 0), ' báo cáo')}).
@@ -364,7 +410,7 @@ function Comparison({ workflow, data, group, q, focus, onFocus }: {
         {data.sections.map((s) => <option key={s.key} value={s.key}>{symptomLabel(s.key)}</option>)}
       </select>
     </label>}
-    {sections.map((section) => <CompareOne key={section.key} workflow={workflow} data={data} section={section} group={group} q={q} />)}
+    {sections.map((section) => <CompareOne key={section.key} workflow={workflow} data={data} section={section} group={group} q={q} compact={compact} />)}
     <details className="eda-details eda-method"><summary>Cách tính</summary><p>{METHOD[workflow]}</p></details>
   </>;
 }
@@ -376,14 +422,25 @@ function CurrentCompleteness() {
   return profile.data && <DataCompleteness data={profile.data.data} className="card eda-card" heading="h3" />;
 }
 
-export function EdaTab({ workflow, surveillance = false }: { workflow: Workflow; surveillance?: boolean }) {
+/** `compact`: bản tối giản cho trang EDA của quản trị (ẩn chú thích phụ và chi tiết PSI; dải cảnh báo nằm ngoài). */
+/** Số liệu so sánh hai kỳ của một workflow, theo kỳ/bộ lọc của trang và nhóm/biến cố đang chọn trên URL. */
+export function useEdaComparison(workflow: Workflow, groups: readonly Group[] = GROUPS) {
   const ctx = useExplore();
-  const group = GROUPS.find((g) => g === ctx.params.get('eda_group')) ?? 'age_group';
+  const group = groups.find((g) => g === ctx.params.get('eda_group')) ?? groups[0];
   const symptom = workflow === 'A9' ? ctx.params.get('a9s') || ctx.applied.symptom : ctx.applied.symptom;
   const response = useExploreApi((q) => apiGet('/explore/eda-comparison/{workflow}', {
     path: { workflow }, query: { ...q, symptom, group },
   }), `eda:${workflow}:${group}:${symptom ?? ''}`);
-  const data = !response.loading ? response.data?.data : undefined;
+  return { ctx, group, symptom, response };
+}
+
+export function EdaTab({ workflow, surveillance = false, compact = false, groups = GROUPS }: {
+  workflow: Workflow; surveillance?: boolean; compact?: boolean; groups?: readonly Group[];
+}) {
+  const { ctx, group, symptom, response } = useEdaComparison(workflow, groups);
+  const raw = !response.loading ? response.data?.data : undefined;
+  // Kết cục tổng quát (A0) và top kỳ trước (A1) chỉ dùng ở trang EDA quản trị.
+  const data = raw && { ...raw, sections: raw.sections.filter((s) => s.key !== 'outcome' && s.key !== 'previous_top') };
   const q = ctx.q;
   const focus = ctx.params.get('a12s') ?? undefined;
   const onFocus = (key: string) => ctx.setParam('a12s', key);
@@ -391,17 +448,17 @@ export function EdaTab({ workflow, surveillance = false }: { workflow: Workflow;
   switch (workflow) {
     case 'A0': current = <>{!surveillance && <><StatCards currentOnly /><TrendCard currentOnly /></>}<CurrentCompleteness />
       {data && <div className="eda-composition">{data.sections.map((s) => <Composition section={s} key={s.key} />)}</div>}</>; break;
-    case 'A1': current = data && q && <FrequencyCurrent data={data} q={q} totalOnly={surveillance} />; break;
+    case 'A1': current = data && q && <FrequencyCurrent data={data} q={q} totalOnly={surveillance} compact={compact} />; break;
     case 'A9': current = <OnsetCard surveillance={surveillance} />; break;
     case 'A10': current = <OutcomesCard surveillance={surveillance} />; break;
     case 'A11': current = <CooccurrenceCard surveillance={surveillance} />; break;
-    case 'A12': current = data && q && <CurrentGroups data={data} group={group} q={q} focus={focus} onFocus={onFocus} />; break;
+    case 'A12': current = data && q && <CurrentGroups data={data} group={group} q={q} focus={focus} onFocus={onFocus} compact={compact} />; break;
   }
   return (
     <div className="eda-workflow">
       {workflow === 'A12' && <label className="eda-selector">Phân nhóm
         <select aria-label="Phân nhóm" value={group} onChange={(e) => ctx.setParam('eda_group', e.target.value)}>
-          {GROUPS.map((g) => <option key={g} value={g}>{DIM_LABEL[g]}</option>)}
+          {groups.map((g) => <option key={g} value={g}>{DIM_LABEL[g]}</option>)}
         </select>
       </label>}
       <section aria-labelledby="eda-current">
@@ -413,7 +470,7 @@ export function EdaTab({ workflow, surveillance = false }: { workflow: Workflow;
       <section aria-labelledby="eda-previous"><h2 id="eda-previous" className="eda-period-heading">So với kỳ trước</h2>
         {response.error ? <p role="alert" className="error">{response.error}</p>
           : data && q ? <Comparison key={JSON.stringify([q,group,symptom])} data={data} q={q} workflow={workflow} group={group}
-            focus={workflow === 'A12' ? focus : undefined} onFocus={workflow === 'A12' ? onFocus : undefined} />
+            focus={workflow === 'A12' ? focus : undefined} onFocus={workflow === 'A12' ? onFocus : undefined} compact={compact} />
           : !ctx.noData && <p role="status">Đang tải đối chiếu…</p>}
       </section>
     </div>

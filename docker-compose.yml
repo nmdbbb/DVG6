@@ -85,6 +85,8 @@ services:
     image: qtdl/python:dev
     command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir api
     environment:
+      # Ổ đĩa Windows gắn vào container không phát sự kiện đổi file: --reload cần polling.
+      WATCHFILES_FORCE_POLLING: "true"
       <<: *db-env
       # Ingestion initiated from the web runs inside api; localhost would point
       # back to this container, so use the Compose service name for mock replay.
@@ -98,6 +100,11 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
       CHAT_TIMEOUT_SECONDS: ${CHAT_TIMEOUT_SECONDS:-120}
+      VAERS_CLUSTER_WORKER_URL: ${VAERS_CLUSTER_WORKER_URL:-http://cluster_worker:18075}
+      VAERS_CLUSTER_WORKER_TOKEN: ${VAERS_CLUSTER_WORKER_TOKEN:-}
+      VAERS_CLUSTER_VERSION: ${VAERS_CLUSTER_VERSION:-}
+      VAERS_UC8_WORKER_URL: ${VAERS_UC8_WORKER_URL:-http://uc8_worker:18076}
+      VAERS_UC8_WORKER_TOKEN: ${VAERS_UC8_WORKER_TOKEN:-}
     # Linux không có host.docker.internal sẵn; Docker Desktop (Windows/Mac) đã có và bỏ qua dòng này.
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -113,6 +120,41 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # Nạp trọng số Logistic Regression UC8 (models/uc8/<version>.joblib) và chấm điểm cho API. Chỉ mở trong mạng compose.
+  uc8_worker:
+    build:
+      context: .
+      dockerfile: docker/uc8-worker.Dockerfile
+    image: qtdl/uc8-worker:dev
+    command: uvicorn api.uc8_worker:app --host 0.0.0.0 --port 18076
+    environment:
+      VAERS_UC8_MODEL_DIR: /app/models/uc8
+      VAERS_UC8_VERSION: ${VAERS_UC8_VERSION:-}
+      VAERS_UC8_WORKER_TOKEN: ${VAERS_UC8_WORKER_TOKEN:-}
+    volumes:
+      - .:/app
+
+  # Train lại và gán cụm bằng cuML (models/clusters/<version>.joblib). Cần GPU: docker compose --profile gpu up -d cluster_worker
+  cluster_worker:
+    profiles: ["gpu"]
+    build:
+      context: .
+      dockerfile: docker/cluster-worker.Dockerfile
+    image: qtdl/cluster-worker:dev
+    command: uvicorn api.cluster_worker:app --host 0.0.0.0 --port 18075
+    environment:
+      VAERS_CLUSTER_MODEL_DIR: /app/models/clusters
+      VAERS_CLUSTER_WORKER_TOKEN: ${VAERS_CLUSTER_WORKER_TOKEN:-}
+    volumes:
+      - .:/app
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
 
   web:
     build: ./web

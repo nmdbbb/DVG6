@@ -21,8 +21,8 @@ export function DoctorAssistant({ embedded = false }: { embedded?: boolean }) {
   function symptomLink(symptom: string) {
     const params = new URLSearchParams(currentFilters);
     params.set('symptom', symptom);
-    params.set('view', 'analysis');
-    params.set('eda', 'A1');
+    params.delete('view');
+    params.delete('eda');
     for (const key of ['co_symptom', 'onset_band', 'signal_id', 'signal_method']) params.delete(key);
     params.delete('page');
     return { pathname: '/doctor', search: params.toString() };
@@ -30,7 +30,7 @@ export function DoctorAssistant({ embedded = false }: { embedded?: boolean }) {
 
   const exploreParams = new URLSearchParams(currentFilters);
   exploreParams.set('view', 'analysis');
-  exploreParams.set('eda', 'A12');
+  exploreParams.delete('eda');
   exploreParams.delete('page');
 
   return (

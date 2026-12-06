@@ -15,6 +15,7 @@ import time
 
 from sqlalchemy import Connection
 
+from api import dataset_release
 from api.deps import engine
 from api.routers import doctor as doc
 from api.routers import explore as ex
@@ -31,8 +32,29 @@ POLL_SECONDS = 30
 RETRY_SECONDS = 300
 
 
+def _each_dataset(warm, conn: Connection) -> int:
+    """Làm nóng cho analytics trực tiếp (quản trị viên) và bản phát hành mới nhất (bác sĩ mặc định).
+
+    Khóa cache có phiên bản dữ liệu nên mỗi bên cần làm nóng riêng. Trả về số request của một bên."""
+    n = warm(conn)
+    latest = dataset_release.resolve(engine, None)
+    if latest is not None:
+        with dataset_release.serving(latest):
+            warm(conn)
+    return n
+
+
 def warm_defaults(conn: Connection) -> int:
     """Tính sẵn request mặc định của trang. Trả về số request đã chạy (0 nếu chưa có dữ liệu)."""
+    return _each_dataset(_warm_defaults, conn)
+
+
+def warm_doctor(conn: Connection) -> int:
+    """Tính sẵn hồ sơ triệu chứng hay gặp của trang bác sĩ."""
+    return _each_dataset(_warm_doctor, conn)
+
+
+def _warm_defaults(conn: Connection) -> int:
     per = ex._periods(conn, Filters())
     if per is None:
         return 0
@@ -57,7 +79,7 @@ def warm_defaults(conn: Connection) -> int:
     return len(calls)
 
 
-def warm_doctor(conn: Connection) -> int:
+def _warm_doctor(conn: Connection) -> int:
     """Tính sẵn hồ sơ của các triệu chứng nhiều báo cáo nhất (cũng là nút chọn nhanh của trang bác sĩ), chưa chọn bối cảnh."""
     top = fetch_rows(
         conn,
@@ -81,8 +103,9 @@ def _loop(stop: threading.Event) -> None:
         wait = POLL_SECONDS
         try:
             with engine.connect() as conn:
-                as_of = latest_as_of(conn)
-                if as_of is not None and as_of != last:
+                latest = dataset_release.resolve(engine, None)
+                as_of = (latest_as_of(conn), latest.version if latest else None)
+                if as_of[0] is not None and as_of != last:
                     t0 = time.monotonic()
                     n = warm_defaults(conn) + warm_doctor(conn)
                     last = as_of

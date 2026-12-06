@@ -1,21 +1,26 @@
 """Serve fixed report assignments produced by the offline clustering job."""
 import json
 import os
+import re
 from collections import Counter, defaultdict
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 
 from fastapi import HTTPException
 from sqlalchemy import Connection
 
-from api.services.query import Filters, fetch_rows, latest_as_of, predicates, where_sql
+from api import model_store
+from api.services.query import Filters, fetch_rows, predicates, where_sql
 
 UNASSIGNED = -1
 INSUFFICIENT = -2
 SPECIAL_LABELS = {"unassigned": UNASSIGNED, "insufficient": INSUFFICIENT}
-ARTIFACT_DIR = Path(os.environ.get("VAERS_SYMPTOM_CLUSTER_DIR", Path(__file__).resolve().parents[1] / ".symptom_clusters"))
+ARTIFACT_DIR = Path(os.environ.get(
+    "VAERS_SYMPTOM_CLUSTER_DIR", Path(__file__).resolve().parents[2] / "models" / "clusters",
+))
+VERSION = re.compile(r"[0-9a-f]{16}")
 
 
 @lru_cache(maxsize=4)
@@ -24,19 +29,25 @@ def _load(path: Path, mtime_ns: int) -> dict:
         return json.load(source)
 
 
+def _published() -> str | None:
+    """Bản quản trị viên công bố (models/clusters/PUBLISHED), không thì bản ghim/bản mới nhất."""
+    root = ARTIFACT_DIR.parent
+    return model_store.requested("clusters", root) or model_store.published("clusters", root)
+
+
 def artifact(conn: Connection, version: str | None = None) -> dict:
-    if version and (len(version) != 16 or any(char not in "0123456789abcdef" for char in version)):
+    """Kết quả phân cụm đã công bố. Bác sĩ dùng bản này cho tới khi quản trị viên huấn luyện và công bố bản mới,
+    kể cả khi kho đã nạp thêm dữ liệu (báo cáo ngoài mẫu đơn giản là không có cụm)."""
+    name = version or _published()
+    if not name:
+        raise HTTPException(503, "Chưa có mô hình phân cụm.")
+    if not VERSION.fullmatch(name):
         raise HTTPException(422, "Phiên bản phân cụm không hợp lệ.")
-    path = ARTIFACT_DIR / (f"{version}.json" if version else "current.json")
     try:
-        path = path.resolve(strict=True)
-        model = _load(path, path.stat().st_mtime_ns)
+        path = (ARTIFACT_DIR / f"{name}.json").resolve(strict=True)
+        return _load(path, path.stat().st_mtime_ns)
     except FileNotFoundError:
-        raise HTTPException(404 if version else 503, "Chưa có kết quả phân cụm cho phiên bản này.") from None
-    as_of = model["sample"]["warehouse_as_of"]
-    if latest_as_of(conn) != (datetime.fromisoformat(as_of) if as_of else None):
-        raise HTTPException(409, "Kho VAERS đã cập nhật. Cần chạy lại phân cụm trên phiên bản kho mới.")
-    return model
+        raise HTTPException(404 if version else 503, "Chưa có mô hình phân cụm.") from None
 
 
 def cluster_key(version: str, number: int) -> str:
@@ -95,8 +106,8 @@ def _detail(conn: Connection, focus: str, keys: list[int]) -> dict:
     return {"id": focus, "age_groups": groups, "manufacturers": manufacturers}
 
 
-def summarize(conn: Connection, f: Filters, focus: str | None) -> dict:
-    model = artifact(conn)
+def summarize(conn: Connection, f: Filters, focus: str | None, version: str | None = None) -> dict:
+    model = artifact(conn, version)
     version = model["version"]
     meta = model["sample"]
     start, end = date.fromisoformat(meta["start"]), date.fromisoformat(meta["end"])

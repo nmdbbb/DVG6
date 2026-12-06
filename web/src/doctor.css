@@ -203,7 +203,7 @@
 .surveillance-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
 .surveillance-question { width: min(100%, 420px); margin: 14px 0; }
 .surveillance-question select { min-width: 0; }
-.surveillance-signal-mode { margin: 12px 0; }
+.surveillance-signal-mode, .surveillance-subnav { margin: 12px 0; }
 
 .surveillance-head { margin-bottom: 12px; }
 .surveillance-head h1 { font-size: clamp(24px, 2.1vw, 32px); line-height: 1.18; letter-spacing: -.035em; }

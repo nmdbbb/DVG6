@@ -8,12 +8,13 @@ Dashboard hỗ trợ khám phá và ra quyết định dựa trên các báo cá
 
 ## Phân vai notebook
 
-Hai thư mục notebook hiện có các vai trò sau:
+Notebook được tổ chức theo trang web dùng kết quả của nó (chi tiết trong `analysis/README.md`):
 
-| Lớp | Notebook hiện tại | Vai trò với dashboard EDA |
+| Thư mục | Notebook hiện tại | Vai trò với dashboard |
 |---|---|---|
-| `analysis/notebooks/frontend/` | Noise detection (Hamming k-NN và rare-pattern), A0 tổng quan, A1 tần suất, A9 thời gian khởi phát, A10 outcome, A11 đồng xuất hiện, A12 so sánh nhóm | Notebook noise detection tạo danh sách report cần xem xét, không tự gán nhãn hoặc loại dữ liệu. EDA hiển thị trực tiếp symptom labels và các thay đổi theo thời gian. |
-| `analysis/notebooks/backend/` | A2 hồ sơ tuổi/giới, A3 kiểm định độc lập, A4 phân cụm, A5 luật kết hợp, A6 SOM, A7 liên kết, A8 phân bố tuổi | Phân tích dựa trực tiếp trên symptom profile. Các noise score có thể dùng làm tín hiệu review bổ sung sau khi được kiểm tra. |
+| `analysis/notebooks/admin_eda/` | Tổng quan, Triệu chứng, Kết cục | Tái lập ba tab của trang EDA quản trị: cùng kỳ (3 tháng đủ gần nhất so với 3 tháng liền trước), cùng phép đo, cùng dạng biểu đồ và trạng thái dịch chuyển PSI. |
+| `analysis/notebooks/data_processing/` | Rà soát nhiễu (Hamming k-NN, rare-pattern) và độ nhạy | Tạo danh sách report cần xem xét như trang Xử lý dữ liệu, không tự gán nhãn hoặc loại dữ liệu; độ nhạy cho biết chỉ số đổi bao nhiêu khi bỏ báo cáo gắn cờ. |
+| `analysis/notebooks/doctor/` | A0–A12 | Tab Phân tích và Tổng quan của trang bác sĩ: phần kỳ đang xem, và với A0, A1, A9–A12 thêm phần so với kỳ trước. |
 
 Notebook là artifact phân tích có thể tái tạo, không phải thành phần chạy bên trong dashboard. Hiện các workflow đọc bảng core rồi lưu CSV/PNG trên máy; production không được chạy notebook hoặc đọc các file này. Dữ liệu cho dashboard phải được cung cấp qua model `analytics` có mô tả và API chỉ đọc.
 

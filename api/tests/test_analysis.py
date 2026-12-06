@@ -241,9 +241,11 @@ def test_api_reader_cannot_write_results():
         conn.execute("delete from analytics.analysis_rules")
 
 
-def test_model_endpoint_with_active_model(doctor_client, tmp_path: Path):
-    """Nạp tạm một mô hình active (chỉ khi chưa có mô hình thật) rồi kiểm tra response đầy đủ."""
-    if count("model_registry") and doctor_client.get("/analysis/model").json()["data"]:
+def test_model_endpoint_with_active_model(admin_client, tmp_path: Path):
+    """Nạp tạm một mô hình active (chỉ khi chưa có mô hình thật) rồi kiểm tra response đầy đủ.
+
+    Dùng quản trị viên: bác sĩ đọc bản chụp của phiên bản phát hành, không thấy bản ghi vừa nạp."""
+    if count("model_registry") and admin_client.get("/analysis/model").json()["data"]:
         pytest.skip("đã có mô hình active thật; không ghi đè")
     pl.DataFrame(
         {
@@ -266,7 +268,7 @@ def test_model_endpoint_with_active_model(doctor_client, tmp_path: Path):
     ).write_csv(tmp_path / "model_metrics.csv")
     try:
         assert loader.run(tmp_path) == 0
-        r = doctor_client.get("/analysis/model")
+        r = admin_client.get("/analysis/model")
         data = assert_envelope(r.json())
         assert [d["model_version"] for d in data] == [TEST_MODEL]
         assert {m["metric_name"] for m in data[0]["metrics"]} == {"pr_auc", "f1"}

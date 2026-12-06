@@ -2,7 +2,7 @@
 
 > File sinh tự động bởi `make quality` (quality/runner.py). Không sửa tay.
 
-- Lần chạy: `bcda3193-251f-460c-aaac-24e7ef67e82c` lúc 2026-12-06 09:10 UTC
+- Lần chạy: `0c55276b-8329-4974-8b39-dc8e3d57ef3e` lúc 2026-12-06 10:14 UTC
 - Tổng check: 137 · error fail: **0** · warning fail: **0**
 - Kết luận: Đạt — pipeline được đi tiếp
 
@@ -144,4 +144,4 @@
 | PASS | error | rules | `fct_report_dedup_reconciliation` | 0 | == 0 |
 | PASS | error | rules | `fct_report_symptom_distinct_reports_le_fct_report` | 0 | == 0 |
 | PASS | error | rules | `vaers_symptoms_unpivot_reconciliation` | 0 | == 0 |
-| PASS | warning | rules | `latest_batch_freshness_days` | 0.0308 | <= 7 |
+| PASS | warning | rules | `latest_batch_freshness_days` | 0.0757 | <= 7 |

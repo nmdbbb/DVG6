@@ -23,8 +23,8 @@ type LatestQuality = {
   n_error_failed: number;
   n_warning_failed: number;
 } | null;
-type Payload = { releases: Release[]; latest_quality: LatestQuality; quality_basis: string };
 type PublishJob = { status: 'idle' | 'queued' | 'running' | 'success' | 'failed'; version: string | null; started_at: string | null; finished_at: string | null; logs: string[] };
+type Payload = { releases: Release[]; latest_quality: LatestQuality; quality_basis: string; publish_job?: PublishJob };
 type Envelope<T> = { data: T };
 
 const STATUS: Record<ReleaseStatus, { label: string; tone: 'good' | 'critical' | 'neutral' }> = {
@@ -44,7 +44,10 @@ export function DataPublishing() {
   );
   const data = state.data?.data;
   const latest = data?.latest_quality;
-  const job = data?.publish_job as PublishJob | undefined;
+  const job = data?.publish_job;
+  // Chỉ lần tải đầu mới coi là "đang tải"; các lần làm mới (kể cả hỏi lại 2 giây/lần khi đang phát hành)
+  // giữ nguyên bảng cũ cho tới khi có số liệu mới, để bảng không nháy.
+  const firstLoad = state.loading && !data;
   const jobActive = job?.status === 'queued' || job?.status === 'running';
   const isBusy = busy || jobActive;
   const canPublish = Boolean(latest && latest.n_checks > 0 && latest.n_error_failed === 0);
@@ -112,7 +115,7 @@ export function DataPublishing() {
             </p>
           ) : <p className="card-note warn">Chưa có lần chạy đánh giá chất lượng để làm căn cứ phát hành.</p>}
         </div>
-        <button type="button" className="ingestion-submit" disabled={!canPublish || isBusy || state.loading} onClick={() => void publish()}>
+        <button type="button" className="ingestion-submit" disabled={!canPublish || isBusy || firstLoad} onClick={() => void publish()}>
           {isBusy ? 'Đang phát hành…' : 'Phát hành phiên bản mới'}
         </button>
       </section>
@@ -136,12 +139,12 @@ export function DataPublishing() {
           </button>
         </header>
 
-        {state.loading && <p className="muted">Đang tải danh sách phiên bản…</p>}
+        {firstLoad && <p className="muted">Đang tải danh sách phiên bản…</p>}
         {state.error && <p className="error">Không tải được danh sách phiên bản: {state.error}</p>}
         {error && <p className="error" role="alert">{error}</p>}
         {notice && <p className="card-note" role="status">{notice}</p>}
 
-        {!state.loading && !state.error && (
+        {data && !state.error && (
           <div className="publishing-table-wrap">
             <table className="publishing-table">
               <thead>

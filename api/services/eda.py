@@ -152,7 +152,24 @@ def overview(c: Cohorts) -> list[EdaSection]:
             for g in groups
         ]
         result.append(EdaSection(key=kind, rows=measures, psi=_hist_psi(measures)))
+    result.append(_overall_outcomes(c))
     return result
+
+
+def _overall_outcomes(c: Cohorts) -> EdaSection:
+    """Tỷ trọng báo cáo có từng cờ kết cục trên toàn bộ báo cáo của kỳ (cờ không loại trừ nhau)."""
+    flags = ", ".join(
+        f"count(*) filter (where c.{col}) as {key}" for key, col in OUTCOME_COLUMN.items()
+    )
+    rows = {r["period"]: r for r in c.query(f"select c.period, {flags} from cohort c group by 1")}
+    current, previous = (rows.get(p, {}) for p in PERIODS)
+    return EdaSection(
+        key="outcome",
+        rows=[
+            _measure(key, current.get(key, 0), previous.get(key, 0), c.totals, binary=True)
+            for key in OUTCOME_COLUMN
+        ],
+    )
 
 
 def frequency(c: Cohorts) -> tuple[list[EdaSection], list[dict]]:
@@ -187,7 +204,40 @@ def frequency(c: Cohorts) -> tuple[list[EdaSection], list[dict]]:
         )
         for term in terms
     ]
-    return [EdaSection(key="frequency", rows=measures)], split
+    return [EdaSection(key="frequency", rows=measures), *_previous_top(c, terms)], split
+
+
+def _previous_top(c: Cohorts, terms: list[str]) -> list[EdaSection]:
+    """Triệu chứng thuộc top kỳ trước nhưng rơi khỏi top kỳ này (cho slope chart)."""
+    if c.f.symptom or not c.has_reference:
+        return []
+    rows = c.query(
+        """
+        , top as (
+            select s.symptom from cohort c join analytics.mart_report_symptom s using(report_key)
+            where c.period = 'previous'
+            group by 1 order by count(distinct c.report_key) desc, 1 limit 10
+        )
+        select c.period, s.symptom, count(distinct c.report_key) as n
+        from cohort c join analytics.mart_report_symptom s using(report_key)
+        where s.symptom in (select symptom from top) and s.symptom <> all(:terms)
+        group by 1,2
+    """,
+        {"terms": terms},
+    )
+    counts = _index(rows, "period", "symptom")
+    dropped = sorted({r["symptom"] for r in rows})
+    measures = [
+        _measure(
+            t,
+            counts.get(("current", t), 0),
+            counts.get(("previous", t), 0),
+            c.totals,
+            binary=True,
+        )
+        for t in dropped
+    ]
+    return [EdaSection(key="previous_top", rows=measures)] if measures else []
 
 
 def onset(c: Cohorts) -> list[EdaSection]:
