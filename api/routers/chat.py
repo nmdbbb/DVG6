@@ -120,3 +120,16 @@ def chat(
             (time.monotonic() - started) * 1000,
         )
     return envelope({"answer": result.answer, "tool_calls": result.tool_calls}, "chat")
+
+
+@router.post(
+    "/vaers", response_model=Envelope[ChatResponse], summary="Hỏi đáp nhanh từ số liệu VAERS"
+)
+def vaers_chat(body: ChatRequest, user: CurrentUser = Depends(rate_limit)):
+    from api.chat.vaers_qa import answer_vaers
+
+    message = body.messages[-1].content
+    if is_injection_attempt(message):
+        return envelope({"answer": REFUSAL, "tool_calls": []}, "chat")
+    result = answer_vaers(user.role, message)
+    return envelope({"answer": result.answer, "tool_calls": result.tool_calls}, "chat")

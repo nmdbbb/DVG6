@@ -1,3 +1,4 @@
+import { useAuth } from '../lib/auth';
 import { apiGet } from '../api/client';
 import { AssociationCard } from '../components/analysis/AssociationCard';
 import { ModelCard } from '../components/analysis/ModelCard';
@@ -5,8 +6,16 @@ import { RulesCard } from '../components/analysis/RulesCard';
 import { fmtAsOf } from '../lib/format';
 import { useCan } from '../lib/permissions';
 import { useApi } from '../lib/useApi';
+import { Navigate, useLocation } from 'react-router-dom';
+import { surveillanceAnalysisLocation } from '../lib/surveillanceNavigation';
 
 export function Analysis() {
+  const { session } = useAuth();
+  const { search } = useLocation();
+  return session?.role === 'doctor' ? <Navigate to={surveillanceAnalysisLocation(search)} replace /> : <AnalysisArtifacts />;
+}
+
+function AnalysisArtifacts() {
   const technical = useCan('technicalNames');
   // Phiên bản và as_of của phân tích lấy từ A3; card A3 tự gọi lại cùng endpoint (nhẹ, bảng chỉ vài dòng).
   const head = useApi(() => apiGet('/analysis/association'), 'analysis:head');

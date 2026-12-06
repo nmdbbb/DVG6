@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError, apiLogin, type Role } from '../api/client';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useAuth } from '../lib/auth';
-import { homeFor, ROLE_LABEL } from '../lib/permissions';
+import { canAccess, homeFor, ROLE_LABEL } from '../lib/permissions';
 
 const CHOICES: { role: Role; subtitle: string }[] = [
   { role: 'doctor', subtitle: 'Tra cứu triệu chứng sau tiêm' },
@@ -22,13 +22,18 @@ function messageOf(e: unknown, role: Role): string {
 export function Login() {
   const { session, login } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const from = state?.from as { pathname?: string; search?: string } | undefined;
+  const destination = (selectedRole: Role) => from?.pathname && canAccess(selectedRole, from.pathname)
+    ? { pathname: from.pathname, search: typeof from.search === 'string' ? from.search : '' }
+    : homeFor(selectedRole);
   const [role, setRole] = useState<Role>();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
-  if (session) return <Navigate to={homeFor(session.role)} replace />;
+  if (session) return <Navigate to={destination(session.role)} replace />;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -38,7 +43,7 @@ export function Login() {
     try {
       const r = await apiLogin({ username: username.trim(), password, role });
       login(r);
-      navigate(homeFor(r.role), { replace: true });
+      navigate(destination(r.role), { replace: true });
     } catch (err) {
       setError(messageOf(err, role));
       setPassword('');

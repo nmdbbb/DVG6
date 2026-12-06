@@ -120,27 +120,27 @@ def _month_end(d: date) -> date:
     return _add_months(_month_start(d), 1) - timedelta(days=1)
 
 
-def _default_range(dmin: date, dmax: date, f: Filters) -> tuple[date, date]:
-    """6 tháng đủ gần nhất của dữ liệu; nếu có recv_from/recv_to thì dùng, thiếu một đầu lấy biên dữ liệu."""
+def _default_range(dmin: date, dmax: date, f: Filters, months: int = 6) -> tuple[date, date]:
+    """Lấy các tháng đủ gần nhất; đầu khoảng được nhập sẽ có ưu tiên."""
     if f.recv_from or f.recv_to:
         return f.recv_from or dmin, f.recv_to or dmax
     last_full = (
         _month_start(dmax) if dmax == _month_end(dmax) else _add_months(_month_start(dmax), -1)
     )
-    start = _add_months(last_full, -5)
+    start = _add_months(last_full, 1 - months)
     if start < _month_start(dmin) or last_full < _month_start(dmin):
-        return dmin, dmax  # dữ liệu chưa đủ 6 tháng đủ: dùng toàn bộ
+        return dmin, dmax  # Không đủ số tháng cần thiết: dùng toàn bộ.
     return start, _month_end(last_full)
 
 
-def _periods(conn: Connection, f: Filters) -> dict | None:
+def _periods(conn: Connection, f: Filters, default_months: int = 6) -> dict | None:
     """Kỳ hiện tại và kỳ liền trước. Mặc định: 6 tháng đủ gần nhất vs 6 tháng liền trước. None khi chưa có dữ liệu."""
     dmin, dmax = conn.execute(
         text("select min(recvdate), max(recvdate) from analytics.mart_report")
     ).one()
     if dmin is None:
         return None
-    cur_from, cur_to = _default_range(dmin, dmax, f)
+    cur_from, cur_to = _default_range(dmin, dmax, f, default_months)
     if cur_from > cur_to:
         raise HTTPException(422, "recv_from phải nhỏ hơn hoặc bằng recv_to.")
     prev_to = cur_from - timedelta(days=1)
@@ -295,15 +295,23 @@ def trend(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn
     response_model=Envelope[PeriodInfo],
     summary="Kỳ hiệu lực của trang Khám phá (kỳ hiện tại và kỳ liền trước)",
     description=(
-        "Khoảng `recvdate` mà MỌI biểu đồ của trang phải dùng. Mặc định là 6 tháng đủ gần nhất của dữ liệu và 6 tháng "
+        "Khoảng `recvdate` của trang. Mặc định là 6 tháng đủ gần nhất; dùng months=3 cho các tab EDA. Kỳ "
         "liền trước; có `recv_from`/`recv_to` thì dùng chúng (thiếu một đầu thì lấy biên dữ liệu), kỳ lẻ thì kỳ trước "
         "dài bằng số ngày. Trang gọi endpoint này trước rồi truyền khoảng ngày tường minh cho mọi endpoint khác để "
         "chỉ có một kỳ trên cả trang. `recvdate` là ngày VAERS nhận báo cáo, khác thời điểm ta nạp dữ liệu (`meta.as_of`)."
     ),
 )
-def period(f: Filters = Depends(get_filters), conn: Connection = Depends(get_conn)):
+def period(
+    f: Filters = Depends(get_filters),
+    conn: Connection = Depends(get_conn),
+    months: Literal["3", "6"] = "6",
+):
     data, as_of = run_cached(
-        conn, "period", f.without_other(), {}, lambda: _period_out(_periods(conn, f))
+        conn,
+        "period",
+        f.without_other(),
+        {"months": months},
+        lambda: _period_out(_periods(conn, f, int(months))),
     )
     return envelope(data, "analytics.mart_report", as_of)
 
@@ -705,9 +713,9 @@ def _a11(conn: Connection, f: Filters, top_n: int, metric: str, *, fast: bool = 
             ),
             top as (
                 select symptom_key, symptom, count(*)::bigint as reports,
-                       (row_number() over (order by count(*) desc, symptom_key))::int as rnk
+                       (row_number() over (order by (symptom = :focus) desc nulls last, count(*) desc, symptom))::int as rnk
                 from filtered group by symptom_key, symptom
-                order by reports desc, symptom_key limit :n
+                order by rnk limit :n
             ),
             sel as (select f.report_key, t.rnk from filtered f join top t on t.symptom_key = f.symptom_key)
             select 0 as kind, rnk as ra, 0 as rb, symptom, reports as n from top
@@ -716,7 +724,7 @@ def _a11(conn: Connection, f: Filters, top_n: int, metric: str, *, fast: bool = 
             from sel a join sel b on b.report_key = a.report_key and b.rnk > a.rnk
             group by a.rnk, b.rnk
             """,
-            {**sp, "n": top_n},
+            {**sp, "n": top_n, "focus": f.symptom},
         )
         ranked = sorted((r["ra"], (r["symptom"], r["n"])) for r in rows if r["kind"] == 0)
         co = {(r["ra"], r["rb"]): r["n"] for r in rows if r["kind"] == 1}

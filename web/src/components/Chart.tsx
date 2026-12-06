@@ -19,9 +19,9 @@ interface Props {
 }
 
 /** Option nền áp cho mọi biểu đồ (aria, font, tooltip theo token) rồi gộp option của từng card. */
-export function withBase(t: Tokens, option: Props['option']): echarts.EChartsCoreOption {
+export function withBase(t: Tokens, option: Props['option'], ariaLabel?: string): echarts.EChartsCoreOption {
   return {
-    aria: { enabled: true },
+    aria: { enabled: true, label: { description: ariaLabel } },
     textStyle: { fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif', color: t.textSecondary },
     tooltip: {
       backgroundColor: t.surface,
@@ -54,7 +54,7 @@ export function Chart({ option, height = 280, minWidth, renderer = 'svg', ariaLa
 
   useEffect(() => {
     try {
-      chart.current?.setOption(withBase(chartTokens(), option), true);
+      chart.current?.setOption(withBase(chartTokens(), option, ariaLabel), true);
       setFailure(undefined);
     } catch (e) {
       // Lỗi cấu hình ECharts (vd. "Heatmap must use with visualMap"): ghi log rồi ném ở lúc render để
@@ -62,7 +62,7 @@ export function Chart({ option, height = 280, minWidth, renderer = 'svg', ariaLa
       console.error('[Chart] setOption lỗi:', e);
       setFailure(e instanceof Error ? e : new Error(String(e)));
     }
-  }, [option, scheme]);
+  }, [option, scheme, ariaLabel]);
   if (failure) throw failure;
 
   const box = <div ref={ref} role="img" aria-label={ariaLabel} style={{ width: '100%', minWidth, height }} />;

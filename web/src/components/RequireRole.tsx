@@ -8,7 +8,7 @@ import { Forbidden } from '../pages/Forbidden';
 export function RequireRole({ path, children }: { path: string; children: ReactNode }) {
   const { session } = useAuth();
   const loc = useLocation();
-  if (!session) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
+  if (!session) return <Navigate to="/login" replace state={{ from: { pathname: loc.pathname, search: loc.search } }} />;
   if (!canAccess(session.role, path)) return <Forbidden />;
   return <>{children}</>;
 }

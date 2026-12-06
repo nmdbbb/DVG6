@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { NavLink, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { RequireRole } from './components/RequireRole';
 import { ThemeToggle } from './components/ThemeToggle';
@@ -21,7 +21,7 @@ import { Pipeline } from './pages/Pipeline';
 // Trang theo path. Ai được vào do lib/permissions.ts quyết định (RequireRole + menu cùng đọc ở đó).
 const PAGES: Record<string, ReactNode> = {
   '/doctor': (
-    <ErrorBoundary title="Tra cứu triệu chứng">
+    <ErrorBoundary title="Giám sát an toàn tiêm chủng">
       <Doctor />
     </ErrorBoundary>
   ),
@@ -56,7 +56,8 @@ const PAGES: Record<string, ReactNode> = {
 
 function Shell() {
   const { session, logout } = useAuth();
-  if (!session) return <Navigate to="/login" replace />;
+  const { pathname, search } = useLocation();
+  if (!session) return <Navigate to="/login" replace state={{ from: { pathname, search } }} />;
   return (
     <div className="shell">
       <nav className={`side${session.role === 'admin' ? ' side-admin' : ''}`}>

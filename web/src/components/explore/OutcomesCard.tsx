@@ -11,7 +11,7 @@ import { EMPTY, toCardState, useExplore, useExploreApi } from './context';
 
 type OutcomeRows = ApiResponse<'/explore/outcomes'>['data'];
 
-export function OutcomesCard() {
+export function OutcomesCard({ surveillance = false }: { surveillance?: boolean }) {
   const ctx = useExplore();
   const { applied } = ctx;
   const res = useExploreApi(
@@ -24,9 +24,9 @@ export function OutcomesCard() {
 
   const state = toCardState(res, ctx, !!res.data && rows.length === 0);
   return (
-    <ChartCard
-      title="Kết cục nghiêm trọng theo triệu chứng"
-      subtitle="Mỗi ô: % báo cáo có triệu chứng (hàng) mà có cờ kết cục (cột), kèm số báo cáo có cờ / số báo cáo có triệu chứng. Mẫu số = số báo cáo khác nhau có triệu chứng đó trong kỳ và bộ lọc."
+    <ChartCard compact={surveillance}
+      title="Kết cục theo biến cố"
+      subtitle="Mỗi hàng dùng tổng số báo cáo có biến cố tương ứng làm mẫu số."
       n={ys.length ? `${fmtInt(ys.length)} triệu chứng; n của từng triệu chứng ghi cạnh tên` : undefined}
       meta={res.data?.meta}
       rows={rows}

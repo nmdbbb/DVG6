@@ -17,9 +17,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 export const ROLE_ROUTES: Record<Role, RouteDef[]> = {
   doctor: [
-    { path: '/doctor', label: 'Tra cứu triệu chứng' },
-    { path: '/explore', label: 'Khám phá' },
-    { path: '/analysis', label: 'Kết quả phân tích' },
+    { path: '/doctor', label: 'Giám sát tiêm chủng' },
     { path: '/chat', label: 'Trợ lý' },
   ],
   admin: [
@@ -44,6 +42,8 @@ export function homeFor(role: Role): string {
 }
 
 export function canAccess(role: Role, path: string): boolean {
+  // Bác sĩ vẫn mở được Khám phá / Kết quả phân tích qua liên kết trong trang Giám sát, dù không có trên menu.
+  if (role === 'doctor' && (path === '/explore' || path === '/analysis')) return true;
   return ROLE_ROUTES[role].some((r) => r.path === path) || (role === 'admin' && ADMIN_EXTRA_ACCESS.has(path));
 }
 

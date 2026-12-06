@@ -36,8 +36,8 @@ function UsedData({ tools, role }: { tools: ToolCall[]; role: Role }) {
   );
 }
 
-/** Khung chat dùng chung cho trang /chat và nút chat ở /doctor. Lịch sử chỉ nằm trong state (mất khi tải lại trang). */
-export function ChatPanel({ compact = false }: { compact?: boolean }) {
+/** Khung chat dùng chung cho trang /chat và cột trợ lý ở /doctor. Lịch sử chỉ nằm trong state (mất khi tải lại trang). */
+export function ChatPanel({ compact = false, showDisclaimer = true, vaers = false }: { compact?: boolean; showDisclaimer?: boolean; vaers?: boolean }) {
   const { session } = useAuth();
   const role: Role = session?.role ?? 'doctor';
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -45,7 +45,7 @@ export function ChatPanel({ compact = false }: { compact?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const inputId = useId();
-  const endRef = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
 
   useEffect(() => {
@@ -55,7 +55,8 @@ export function ChatPanel({ compact = false }: { compact?: boolean }) {
     };
   }, []);
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: 'end' });
+    const log = logRef.current;
+    if (log && turns.length) log.scrollTop = log.scrollHeight;
   }, [turns, busy]);
 
   async function send(text: string) {
@@ -67,7 +68,7 @@ export function ChatPanel({ compact = false }: { compact?: boolean }) {
     setError(undefined);
     setBusy(true);
     try {
-      const res = await apiPost('/chat', { messages: next.map(({ role: r, content: c }) => ({ role: r, content: c })) });
+      const res = await apiPost(vaers ? '/chat/vaers' : '/chat', { messages: next.map(({ role: r, content: c }) => ({ role: r, content: c })) });
       if (alive.current) setTurns([...next, { role: 'assistant', content: res.data.answer, tools: res.data.tool_calls }]);
     } catch (e) {
       const msg =
@@ -97,15 +98,19 @@ export function ChatPanel({ compact = false }: { compact?: boolean }) {
 
   return (
     <div className={`chat-panel${compact ? ' chat-compact' : ''}`}>
-      <div className="doctor-banner chat-banner" role="note">
-        {CHAT_DISCLAIMER}
-      </div>
+      {showDisclaimer && (
+        <div className="doctor-banner chat-banner" role="note">
+          {CHAT_DISCLAIMER}
+        </div>
+      )}
 
-      <div className="chat-log" role="log" aria-live="polite" aria-label="Hội thoại với trợ lý">
+      <div ref={logRef} className="chat-log" role="log" aria-live="polite" aria-label="Hội thoại với trợ lý">
         {turns.length === 0 && (
           <div className="chat-empty">
             <p className="muted">
-              Hỏi về số liệu báo cáo VAERS. Trợ lý chỉ trả lời từ dữ liệu có sẵn, không chẩn đoán và không tư vấn điều trị.
+              {vaers
+                ? 'Hỏi về số liệu báo cáo VAERS. Ghi tên triệu chứng và bộ lọc trong từng câu.'
+                : 'Hỏi về số liệu báo cáo VAERS. Trợ lý chỉ trả lời từ dữ liệu có sẵn, không chẩn đoán và không tư vấn điều trị.'}
             </p>
             <div className="chat-examples" role="group" aria-label="Câu hỏi mẫu">
               {EXAMPLES[role].map((q) => (
@@ -136,7 +141,6 @@ export function ChatPanel({ compact = false }: { compact?: boolean }) {
             </div>
           </div>
         )}
-        <div ref={endRef} />
       </div>
 
       {error && (

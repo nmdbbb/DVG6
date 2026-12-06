@@ -28,13 +28,14 @@ interface Props {
   state?: CardState;
   /** Điều khiển riêng của card (dropdown...), đặt dưới tiêu đề. */
   controls?: ReactNode;
+  compact?: boolean;
 }
 
 /**
  * Khung chung cho mọi biểu đồ/bảng: tiêu đề, mẫu số, trạng thái loading/lỗi/rỗng riêng, nút tải CSV,
  * chân card có n và as_of. Tên nguồn (mart/bảng) chỉ hiện với vai trò có quyền technicalNames.
  */
-export function ChartCard({ title, meta, rows, csvName, children, subtitle, n, notes, warnings, state, controls }: Props) {
+export function ChartCard({ title, meta, rows, csvName, children, subtitle, n, notes, warnings, state, controls, compact = false }: Props) {
   const technical = useCan('technicalNames');
   const showBody = !state?.error && !(state?.empty && !state.loading);
   return (
@@ -78,12 +79,11 @@ export function ChartCard({ title, meta, rows, csvName, children, subtitle, n, n
           {t}
         </p>
       ))}
-      {notes?.filter(Boolean).map((t, i) => (
-        <p key={`n${i}`} className="card-note">
-          {t}
-        </p>
-      ))}
-      {(n != null || (subtitle && meta)) && (
+      {compact && notes?.some(Boolean) ? <details className="eda-details eda-method">
+        <summary>Cách đọc biểu đồ</summary>
+        {notes.filter(Boolean).map((note, index) => <p className="card-note" key={index}>{note}</p>)}
+      </details> : notes?.filter(Boolean).map((note, index) => <p className="card-note" key={index}>{note}</p>)}
+      {!compact && (n != null || (subtitle && meta)) && (
         <footer className="card-foot">
           {n != null && <span>n = {typeof n === 'number' ? fmtInt(n) : n}</span>}
           {meta && subtitle && (

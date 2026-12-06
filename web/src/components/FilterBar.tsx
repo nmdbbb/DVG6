@@ -40,16 +40,18 @@ interface Props {
   onClear?: () => void;
   canClear?: boolean;
   children?: ReactNode;
+  resetParams?: string[];
 }
 
 /** Bộ lọc một hàng phía trên biểu đồ. Trạng thái nằm trên URL để chia sẻ link là thấy đúng view. */
-export function FilterBar({ filters, sticky, onClear, canClear, children }: Props) {
+export function FilterBar({ filters, sticky, onClear, canClear, children, resetParams = [] }: Props) {
   const [params, setParams] = useSearchParams();
 
   function set(param: string, value: string | undefined) {
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
+        resetParams.forEach((key) => next.delete(key));
         if (value) next.set(param, value);
         else next.delete(param);
         return next;

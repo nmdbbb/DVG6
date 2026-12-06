@@ -10,7 +10,7 @@ const SERIOUS_DEF =
 const sign = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '');
 
 /** Bốn thẻ số của kỳ hiệu lực (kỳ được ghi một lần ở tiêu đề trang, không lặp lại ở đây). */
-export function StatCards() {
+export function StatCards({ currentOnly = false }: { currentOnly?: boolean }) {
   const { trend, summary, noData, applied, period } = useExplore();
   const prev = period.data?.data.previous;
   const active = describeFilters(applied);
@@ -43,6 +43,7 @@ export function StatCards() {
         loading={loading}
         error={trend.error}
       />
+      {!currentOnly && <>
       <StatCard
         label="Kỳ trước"
         value={t && !noData ? fmtInt(t.previous_total) : undefined}
@@ -59,6 +60,7 @@ export function StatCards() {
         loading={loading}
         error={trend.error}
       />
+      </>}
       <StatCard
         label="Báo cáo nghiêm trọng"
         info={SERIOUS_DEF}

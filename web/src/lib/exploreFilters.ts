@@ -15,11 +15,18 @@ export const FILTER_KEYS = [
   'sex',
   'symptom',
   'outcome',
+  'vaccine_type',
+  'dose_series',
+  'lot',
+  'state_code',
+  'severity',
+  'recovery',
+  'exclude_product',
 ] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
 /** Tham số riêng của từng card (không phải bộ lọc chung). */
-export const LOCAL_KEYS = ['a9s', 'a12s', 'a12x', 'a12y', 'a11m'] as const;
+export const LOCAL_KEYS = ['a9s', 'a12s', 'a12x', 'a12y', 'a11m', 'eda_group'] as const;
 
 /** Số hàng đầu mà trang yêu cầu. PHẢI khớp DEFAULT_TOP_N trong api/warmup.py để request mặc định trúng cache warm-up. */
 export const TOP_N = 10;
@@ -34,6 +41,13 @@ export interface SharedQuery {
   sex?: string;
   symptom?: string;
   outcome?: Outcome;
+  vaccine_type?: string;
+  dose_series?: string;
+  lot?: string;
+  state_code?: string;
+  severity?: 'serious' | 'other';
+  recovery?: 'Y' | 'N' | 'UNKNOWN';
+  exclude_product?: string;
 }
 
 function read(params: URLSearchParams): SharedQuery {
@@ -43,6 +57,9 @@ function read(params: URLSearchParams): SharedQuery {
     if (v) q[k] = v;
   }
   if (q.outcome && !(OUTCOMES as readonly string[]).includes(q.outcome)) delete q.outcome;
+  if (q.product) delete q.exclude_product;
+  if (q.severity && !['serious', 'other'].includes(q.severity)) delete q.severity;
+  if (q.recovery && !['Y', 'N', 'UNKNOWN'].includes(q.recovery)) delete q.recovery;
   return q as SharedQuery;
 }
 

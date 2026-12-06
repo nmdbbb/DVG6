@@ -1,19 +1,21 @@
+import { Link } from 'react-router-dom';
 import { useMemo } from 'react';
 import { apiGet, type ApiResponse } from '../../api/client';
 import { Chart } from '../Chart';
 import { ChartCard } from '../ChartCard';
 import { fmtInt } from '../../lib/format';
+import { symptomLabel } from '../../lib/symptom_vi';
 import { fmtPctPts } from '../../lib/exploreLabels';
 import { TOP_N } from '../../lib/exploreFilters';
 import type { chartTokens } from '../../lib/theme';
 import { type HeatCell, heatmapOption } from './heatmap';
-import { toCardState, useExplore, useExploreApi } from './context';
+import { type PageQuery, toCardState, useExplore, useExploreApi } from './context';
 
 type CoocData = ApiResponse<'/explore/cooccurrence'>['data'];
 type Metric = 'count' | 'lift';
 const fmtLift = (v: number | null) => (v == null ? '' : v.toFixed(2).replace('.', ','));
 
-export function CooccurrenceCard() {
+export function CooccurrenceCard({ surveillance = false }: { surveillance?: boolean }) {
   const ctx = useExplore();
   const { applied, params, setParam } = ctx;
   const metric: Metric = params.get('a11m') === 'lift' ? 'lift' : 'count';
@@ -43,11 +45,11 @@ export function CooccurrenceCard() {
   );
 
   return (
-    <ChartCard
-      title="Triệu chứng cùng xuất hiện trong một báo cáo"
+    <ChartCard compact={surveillance}
+      title="Triệu chứng đồng báo cáo"
       subtitle={
         d
-          ? `${metric === 'count' ? 'Số báo cáo có cả hai triệu chứng' : 'Lift = support(A và B) / (support(A) × support(B))'}. Mẫu số của support và lift = ${fmtInt(d.total_reports)} báo cáo trong kỳ và bộ lọc.`
+          ? `${metric === 'count' ? 'Số báo cáo có cả hai triệu chứng' : 'Lift = support(A và B) / (support(A) × support(B))'}. Phạm vi gồm ${fmtInt(d.total_reports)} báo cáo.`
           : 'Số báo cáo có cả hai triệu chứng.'
       }
       n={d ? `${fmtInt(d.total_reports)} báo cáo; ${fmtInt(names.length)} triệu chứng hàng đầu` : undefined}
@@ -60,12 +62,39 @@ export function CooccurrenceCard() {
         metric === 'lift'
           ? 'Lift lớn hơn 1: hai triệu chứng cùng được nêu trong một báo cáo nhiều hơn kỳ vọng nếu độc lập. Ô xám (đường chéo) là tổng số báo cáo có triệu chứng đó, không tham gia thang màu. Đồng xuất hiện không phải quan hệ nhân quả.'
           : 'Ô xám (đường chéo) là tổng số báo cáo có triệu chứng đó, không tham gia thang màu. Đồng xuất hiện trong báo cáo không phải quan hệ nhân quả.',
-        applied.symptom && `Chỉ giữ các ô có triệu chứng “${applied.symptom}” ở hàng hoặc cột (nếu nằm trong nhóm hàng đầu).`,
+        applied.symptom && `Chỉ giữ các ô có triệu chứng “${applied.symptom}” ở hàng hoặc cột.`,
       ]}
     >
       <Chart option={option} height={Math.max(320, names.length * 38 + 120)} minWidth={Math.max(560, names.length * 84 + 200)} ariaLabel="Bản đồ nhiệt các cặp triệu chứng cùng xuất hiện trong báo cáo" />
+      {surveillance && d && ctx.q && <PairDetail data={d} q={ctx.q} />}
     </ChartCard>
   );
+}
+
+function PairDetail({ data, q }: { data: CoocData; q: PageQuery }) {
+  const pairs = data.cells.filter((cell) => cell.x !== cell.y &&
+      (q.symptom ? cell.x === q.symptom : cell.x < cell.y))
+    .sort((a, b) => b.co_reports - a.co_reports).slice(0, 12);
+  const denom = new Map(data.symptoms.map((term) => [term.symptom, term.n_reports]));
+  if (pairs.length === 0) return null;
+  return <details className="eda-details">
+    <summary>Mở báo cáo theo cặp triệu chứng</summary>
+    <div className="eda-table"><table>
+      <thead><tr><th scope="col">Cặp triệu chứng</th><th scope="col">Trên toàn nhóm</th>
+        <th scope="col">Trong báo cáo có triệu chứng đứng trước</th></tr></thead>
+      <tbody>{pairs.map((row) => {
+        const search = new URLSearchParams({
+          view: 'reports', report_origin: 'analysis', eda: 'A11', symptom: row.x, co_symptom: row.y,
+        });
+        for (const [key, value] of Object.entries(q)) if (key !== 'symptom' && value) search.set(key, value);
+        return <tr key={JSON.stringify([row.x, row.y])}>
+          <th scope="row">{symptomLabel(row.x)} × {symptomLabel(row.y)}</th>
+          <td><Link to={{ pathname: '/doctor', search: search.toString() }}>{fmtInt(row.co_reports)} / {fmtInt(data.total_reports)}</Link></td>
+          <td>{fmtInt(row.co_reports)} / {fmtInt(denom.get(row.x))} · {fmtPctPts(row.p_y_given_x == null ? null : row.p_y_given_x * 100)}</td>
+        </tr>;
+      })}</tbody>
+    </table></div>
+  </details>;
 }
 
 /** Dựng option/mô hình biểu đồ (hàm thuần, không đụng DOM) để dùng lại trong smoke test. */

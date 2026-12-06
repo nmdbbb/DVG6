@@ -1,0 +1,62 @@
+.uc8-layout {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.uc8-layout .card { margin: 0; min-width: 0; }
+.uc8-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px 16px; }
+.uc8-head h2, .uc8-head h3 { margin: 0; }
+.uc8-head h3 { font-size: 17px; }
+.uc8-head p { margin: 5px 0 13px; }
+.uc8-head a { text-decoration: none; margin-bottom: 10px; }
+.uc8-choice { display: grid; gap: 4px; color: var(--text-secondary); font-size: 12px; }
+.uc8-choice select {
+  min-height: 35px; max-width: 100%; padding: 4px 8px; font: inherit; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--surface-1); color: var(--text-primary);
+}
+.uc8-stats, .uc8-tests {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 11px;
+}
+.uc8-stats > div, .uc8-tests > div {
+  padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1);
+}
+.uc8-stats dt, .uc8-tests dt { color: var(--text-secondary); font-size: 12px; }
+.uc8-stats dd, .uc8-tests dd { font-variant-numeric: tabular-nums; margin: 3px 0 0; font-weight: 650; }
+.uc8-stats dd { font-size: 23px; }
+.uc8-overview-track, .uc8-count-track {
+  display: block; overflow: hidden; border-radius: 6px; background: var(--grid); height: 7px;
+}
+.uc8-overview-track > span, .uc8-count-track > span { display: block; height: 100%; background: var(--series-1); }
+.uc8-note { font-size: 13px; line-height: 1.5; color: var(--text-secondary); margin: 8px 0; }
+.uc8-table { width: 100%; min-width: 320px; }
+.uc8-table th, .uc8-table td { vertical-align: middle; }
+.uc8-table thead th, .uc8-table caption { color: var(--text-secondary); font-size: 12px; }
+.uc8-table caption { text-align: left; margin-bottom: 5px; }
+.uc8-table td { font-variant-numeric: tabular-nums; }
+.uc8-table small { display: block; color: var(--text-secondary); white-space: nowrap; }
+.uc8-bar-cell { min-width: 85px; }
+.uc8-count-track { height: 5px; margin-top: 5px; max-width: 180px; }
+.uc8-odds { min-width: 410px; }
+.uc8-forest-caption { display: flex; gap: 4px 16px; flex-wrap: wrap; color: var(--text-secondary); font-size: 12px; margin: 11px 0 2px; }
+.uc8-forest-track { display: block; position: relative; min-width: 95px; height: 25px; background: var(--surface-1); }
+.uc8-forest-zero { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--text-secondary); }
+.uc8-ci { position: absolute; top: 50%; height: 2px; background: var(--series-1); }
+.uc8-estimate {
+  position: absolute; top: 50%; width: 8px; height: 8px; border-radius: 50%; background: var(--series-1);
+  transform: translate(-50%, -40%);
+}
+.uc8-disclosure > summary { cursor: pointer; font-weight: 650; }
+.uc8-disclosure[open] > summary { margin-bottom: 8px; }
+@media (max-width: 560px) {
+  .uc8-stats { grid-template-columns: minmax(0, 1fr); }
+  .uc8-tests { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .uc8-stats > div { display: flex; gap: 6px; justify-content: space-between; align-items: baseline; }
+  .uc8-stats dd { font-size: 19px; margin-top: 0; }
+}
+
+.uc8-monitor-table { min-width: 565px; }
+.uc8-monitor-box { border: 1px solid var(--border); border-radius: 7px; margin-top: 12px; padding: 10px 12px; }
+.uc8-monitor-box h4 { margin-top: 0; }
+.uc8-request-form { display: grid; gap: 8px; justify-items: start; }
+.uc8-request-form label { display: grid; gap: 4px; width: 100%; }
+.uc8-request-form textarea { min-height: 78px; resize: vertical; }

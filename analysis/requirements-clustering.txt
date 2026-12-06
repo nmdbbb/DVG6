@@ -1,0 +1,4 @@
+# Install with --extra-index-url https://pypi.nvidia.com in a dedicated CUDA 12 environment.
+cuml-cu12==25.10.0
+scikit-learn==1.7.2
+joblib>=1.5,<2
