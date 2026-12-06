@@ -22,7 +22,9 @@ Data dictionary: bảng cột | kiểu ở nguồn | ý nghĩa | ví dụ.
 
 ---
 
-## source_demo (giả, chỉ dùng cho M1–M4; gỡ khỏi registry khi M5 xong)
+## source_demo (giả, chỉ là fixture CI — không thuộc sản phẩm)
+
+Giữ lại để CI kiểm đường ingest (idempotent, live/mock) khi không có ZIP VAERS. Không nằm trong `ingestion.cli run-all`, không đi qua transform/quality, bị ẩn khỏi catalog dashboard (decision #45). Chạy tay: `make ingest SOURCE=source_demo`.
 
 | Thuộc tính | Giá trị |
 |---|---|

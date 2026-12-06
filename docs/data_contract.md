@@ -31,7 +31,7 @@ Phạm vi dữ liệu vào `core` (decision #28): báo cáo có ít nhất một
 
 Ba fact con (`vaccine`, `symptom`, `allergen`) chỉ chứa báo cáo có mặt trong `fct_report`. Muốn phân tích trên tập chưa khử trùng lặp (Q5) thì nối qua `fct_report_raw`, không tự suy ra từ `raw`.
 
-Thêm bảng core mới phải ghi grain vào đây **trước** khi viết model. `dim_entity` / `fct_main` là bảng của `source_demo`; Transform xóa cùng lúc gỡ `source_demo` khỏi registry (issue #10).
+Thêm bảng core mới phải ghi grain vào đây **trước** khi viết model. `dim_entity` / `fct_main` của `source_demo` đã gỡ (migration `012`, decision #45); `source_demo` chỉ còn là fixture CI cho ingest.
 
 ## 2. Khóa nối giữa các nguồn
 

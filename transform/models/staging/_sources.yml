@@ -5,8 +5,6 @@ sources:
     schema: raw
     description: Bản sao nguyên trạng của nguồn, do ingestion ghi.
     tables:
-      - name: source_demo_records
-        description: Nguồn giả source_demo (xem docs/sources.md).
       - name: vaers_data
         description: CSV VAERSDATA nguyên trạng (xem migration 006).
       - name: vaers_vax

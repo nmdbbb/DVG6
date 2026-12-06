@@ -152,7 +152,7 @@ export interface paths {
         };
         /**
          * Columns
-         * @description `name` dạng `schema.table`, ví dụ `core.fct_main`.
+         * @description `name` dạng `schema.table`, ví dụ `core.fct_report`.
          */
         get: operations["columns_catalog_tables__name__columns_get"];
         put?: never;

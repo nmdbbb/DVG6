@@ -15,6 +15,7 @@ from sqlalchemy import Connection, text
 from api.deps import CATALOG_SCHEMAS, get_conn, require_role
 from api.schemas.catalog import Column, Table
 from api.schemas.common import Envelope, envelope
+from common.ci_fixture import CI_FIXTURE_TABLES, is_ci_fixture
 
 router = APIRouter(
     prefix="/catalog", tags=["catalog"], dependencies=[Depends(require_role("admin"))]
@@ -73,10 +74,11 @@ def tables(
             where n.nspname = any(:schemas)
               and c.relkind in ('r', 'v', 'm', 'p')
               and (cast(:schema as text) is null or n.nspname = :schema)
+              and n.nspname || '.' || c.relname <> all(:hidden)
             order by array_position(cast(:schemas as text[]), n.nspname::text), c.relname
             """
             ),
-            {"schemas": list(CATALOG_SCHEMAS), "schema": schema},
+            {"schemas": list(CATALOG_SCHEMAS), "schema": schema, "hidden": sorted(CI_FIXTURE_TABLES)},
         )
         .mappings()
         .all()
@@ -87,9 +89,9 @@ def tables(
 
 @router.get("/tables/{name}/columns", response_model=Envelope[list[Column]])
 def columns(name: str, conn: Connection = Depends(get_conn)):
-    """`name` dạng `schema.table`, ví dụ `core.fct_main`."""
+    """`name` dạng `schema.table`, ví dụ `core.fct_report`."""
     schema, _, table = name.partition(".")
-    if schema not in CATALOG_SCHEMAS or not table:
+    if schema not in CATALOG_SCHEMAS or not table or is_ci_fixture(schema, table):
         raise HTTPException(404, f"Không có bảng {name}")
 
     rows = (
@@ -143,7 +145,7 @@ def columns(name: str, conn: Connection = Depends(get_conn)):
 def lineage(name: str):
     """Return direct dbt upstream/downstream dependencies from the latest manifest artifact."""
     schema, _, table = name.partition(".")
-    if schema not in CATALOG_SCHEMAS or not table:
+    if schema not in CATALOG_SCHEMAS or not table or is_ci_fixture(schema, table):
         raise HTTPException(404, f"Không có bảng {name}")
 
     default_project_dir = Path(__file__).resolve().parents[2] / "transform"

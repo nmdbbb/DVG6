@@ -23,6 +23,7 @@ import typer
 import yaml
 from psycopg import sql
 
+from common.ci_fixture import is_ci_fixture
 from common.db import REPO_ROOT, assert_local, connect
 
 RULES_FILE = Path(__file__).with_name("rules.yml")
@@ -128,6 +129,8 @@ def profile_tables(conn, run_id: str) -> None:
     ).fetchall()
 
     for schema, table, columns in tables:
+        if is_ci_fixture(schema, table):
+            continue
         query = sql.SQL("select count(*), {} from {}").format(
             sql.SQL(", ").join(sql.SQL("count({})").format(sql.Identifier(c)) for c in columns),
             sql.Identifier(schema, table),

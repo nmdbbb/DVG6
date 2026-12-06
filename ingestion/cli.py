@@ -85,8 +85,9 @@ def run_all(
     since: str = typer.Option(None, help="YYYY-MM-DD"),
     limit: int = typer.Option(None),
 ) -> None:
+    """Nạp mọi nguồn của sản phẩm (bỏ qua fixture CI như source_demo)."""
     mode = _mode(endpoint, since)
-    for name in sorted(registry.SOURCES):
+    for name in registry.PRODUCT_SOURCES:
         _report(loader.run(registry.get(name), _parse_since(since), limit, mode=mode))
 
 

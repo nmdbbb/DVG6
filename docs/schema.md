@@ -16,33 +16,11 @@ flowchart LR
   q[quality.runner] -. kết quả check, profile .-> meta
 ```
 
-## Star schema hiện tại (dữ liệu giả — thay ở M5)
+## Nguồn giả source_demo (chỉ là fixture CI)
 
-```mermaid
-erDiagram
-  dim_entity ||--o{ fct_main : entity_key
-  dim_entity {
-    bigint entity_key PK "-1 = unknown"
-    text   entity_id  "khóa tự nhiên"
-    text   entity_name
-    text   category
-  }
-  fct_main {
-    text    record_id PK "grain"
-    bigint  entity_key FK
-    date    event_date
-    numeric measure_value
-    uuid    batch_id "truy vết lô nạp"
-  }
-```
-
-| Bảng | Grain (một câu) | Dựng bởi |
-|---|---|---|
-| `raw.source_demo_records` | Một dòng cho mỗi bản ghi gốc khác nhau (`_row_hash`) | `ingestion/loader.py`, migration `003` |
-| `staging.stg_source_demo__records` | Một dòng cho mỗi dòng raw thuộc lô success | dbt (view) |
-| `core.dim_entity` | Một dòng cho mỗi `entity_id`, cộng dòng unknown `-1` | dbt (table) |
-| `core.fct_main` | Một dòng cho mỗi `record_id` | dbt (table) |
-| `analytics.v_measure_by_category_month` | Một dòng cho mỗi (tháng, nhóm) | dbt (view) |
+`dim_entity`, `fct_main`, `stg_source_demo__records` và `v_measure_by_category_month` đã gỡ khỏi sản phẩm
+(migration `012`, decision #45). Chỉ còn `raw.source_demo_records` (migration `003`) để CI kiểm đường
+ingest; bảng này không đi qua transform/quality và bị ẩn khỏi catalog trên dashboard (`common/ci_fixture.py`).
 
 ## meta
 
@@ -66,7 +44,6 @@ erDiagram
 ## Star schema đề xuất cho VAERS (mục tiêu M5)
 
 > **Đã duyệt bởi Data Architect 2026-10-17** (decision #30). Grain và quy tắc NULL chính thức nằm ở [data_contract.md](data_contract.md) §1, §4.
-> Thay toàn bộ `dim_entity` / `fct_main` của dữ liệu giả.
 
 ```mermaid
 erDiagram

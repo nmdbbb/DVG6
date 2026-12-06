@@ -145,9 +145,11 @@ export function DataQualityAssessment({ showHeading = true }: { showHeading?: bo
   const tables = assessment?.tables ?? [];
 
   const scores = useMemo<Record<Dimension, number | null>>(() => {
+    // Tỷ lệ ô không thiếu, chỉ tính trên các bảng có dữ liệu. Bảng rỗng không kéo điểm về 0
+    // mà được nêu riêng thành cảnh báo (emptyTables) để người xem biết tầng nào chưa có dữ liệu.
     const cells = tables.flatMap((table) => table.columns.map((column) => ({ table, column })));
     const totalCells = cells.reduce((sum, { table }) => sum + table.row_count, 0);
-    const missingCells = cells.reduce((sum, { table, column }) => sum + Number(column.null_count ?? 0), 0);
+    const missingCells = cells.reduce((sum, { column }) => sum + Number(column.null_count ?? 0), 0);
     const completeness = totalCells > 0 ? 100 * (1 - missingCells / totalCells) : null;
     const scoreFor = (dimension: Dimension) => {
       const applicable = checks.filter((check) => check.dimension === dimension);
@@ -177,6 +179,7 @@ export function DataQualityAssessment({ showHeading = true }: { showHeading?: bo
   const latestIngestAt = assessment?.latest_successful_batch?.finished_at;
   const ageDays = latestIngestAt ? Math.max(0, (Date.now() - new Date(latestIngestAt).getTime()) / 86_400_000) : null;
   const selectedChecks = checks.filter((check) => check.dimension === selected);
+  const emptyTables = tables.filter((table) => table.row_count === 0);
 
   if (error) return <p className="error">Không tải được kết quả đánh giá chất lượng: {error}</p>;
 
@@ -227,11 +230,24 @@ export function DataQualityAssessment({ showHeading = true }: { showHeading?: bo
 
               {selected === 'completeness' && (
                 <div className="quality-detail-scroll">
+                  {emptyTables.length > 0 && (
+                    <p className="card-note warn">
+                      {fmtInt(emptyTables.length)} bảng chưa có dữ liệu, không tính vào điểm đầy đủ:{' '}
+                      {emptyTables.map((table, i) => (
+                        <span key={`${table.schema_name}.${table.table_name}`}>
+                          {i > 0 && ', '}
+                          <code>{table.schema_name}.{table.table_name}</code>
+                        </span>
+                      ))}
+                    </p>
+                  )}
                   {tables.map((table) => (
                     <details className="quality-table-detail" key={`${table.schema_name}.${table.table_name}`}>
                       <summary>
                         <code>{table.schema_name}.{table.table_name}</code>
-                        <span>{fmtInt(table.row_count)} bản ghi</span>
+                        {table.row_count === 0
+                          ? <StatusBadge tone="warning">Bảng rỗng</StatusBadge>
+                          : <span>{fmtInt(table.row_count)} bản ghi</span>}
                       </summary>
                       <div className="table-wrap">
                         <table>

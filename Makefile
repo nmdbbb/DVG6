@@ -35,7 +35,7 @@ help:
 	@echo make ingest SOURCE=vaers - nap ca 6 nam VAERS (3 bang moi nam)
 	@echo make ingest SOURCE=vaers VAERS_YEAR=2026 VAERS_SNAPSHOT_AS_OF=YYYY-MM-DD - nap snapshot cu the
 	@echo make ingest SOURCE=vaers_data VAERS_YEAR=2022 - nap rieng mot connector/nam
-	@echo make ingest     - chay toan bo connector (SOURCE=source_demo, SOURCE_MODE=live/mock)
+	@echo make ingest     - chay toan bo connector san pham, SOURCE_MODE=live/mock; source_demo chi la fixture CI: make ingest SOURCE=source_demo
 	@echo make landing-register SOURCE=vaers - ghi sha256 file tai tay trong data/landing vao docs/sources_landing.md
 	@echo make landing-register SOURCE=vaers VAERS_SNAPSHOT_AS_OF=YYYY-MM-DD - dang ky snapshot va cap nhat manifest
 	@echo make landing-verify   - kiem lai sha256 moi file da dang ky, exit 1 neu lech

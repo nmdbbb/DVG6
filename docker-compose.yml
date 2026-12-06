@@ -86,6 +86,9 @@ services:
     command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir api
     environment:
       <<: *db-env
+      # Ingestion initiated from the web runs inside api; localhost would point
+      # back to this container, so use the Compose service name for mock replay.
+      MOCK_SERVER_URL: http://mock_server:8001
       # Chỉ Data Publishing dùng để gửi snapshot local lên kho phục vụ bác sĩ.
       SHARED_DATABASE_URL: ${SHARED_DATABASE_URL:-}
       # Trợ lý chat (POST /chat): chỉ truyền biến từ .env, khóa không bao giờ xuống trình duyệt.

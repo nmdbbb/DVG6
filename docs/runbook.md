@@ -50,13 +50,13 @@ Trang tải của CDC có CAPTCHA nên **không** tự động hóa việc tải
 | `make up` | Postgres 16 + mock_server chạy, chờ healthy; build image `qtdl/python:dev` | `docker compose ps` thấy `db`, `mock_server` healthy |
 | `make migrate` | Chạy migration chưa áp dụng, cấp quyền theo `db/roles.sql` | in `Migration xong`; `meta.schema_version` có đủ số dòng bằng số file trong `db/migrations/` |
 | `make landing-verify` | Băm lại mọi file trong `data/landing/` đã đăng ký, so với `sources_landing.md` | `Landing: N file khớp checksum`, exit 0 |
-| `make ingest` | Mọi connector → `raw` + `meta.ingestion_batch`, đường `live`; lưu bản gốc ở `data/raw/` | dòng `live success`; chạy lại thì `new_rows=0` |
+| `make ingest` | Mọi connector của sản phẩm (trừ fixture CI `source_demo`) → `raw` + `meta.ingestion_batch`, đường `live`; lưu bản gốc ở `data/raw/` | dòng `live success`; chạy lại thì `new_rows=0` |
 | `make ingest SOURCE_MODE=mock` | Như trên nhưng lấy từ mock_server | dòng `mock success` |
 | `make mock-check` | live rồi mock cho `source_demo`, so hai lô | in `KHỚP`, exit 0 |
-| `make transform` | `dbt run`: staging → core → analytics | `PASS=21 ERROR=0` (đủ cả VAERS; chỉ có `source_demo` thì ít hơn) |
+| `make transform` | `dbt run`: staging → core → analytics | `ERROR=0` |
 | `make quality` | `dbt test` + `quality/rules.yml`, ghi `meta.quality_run`, profile bảng, sinh `docs/quality_report.md` | `Quality gate passed.`, exit 0 |
 | `make test` | pytest (API trên database thật, ingestion, mock server) | `passed` |
-| `make demo-break` | Chèn một dòng mồ côi vào `core.fct_main` | `make quality` sau đó phải exit 1; `make transform` để sửa |
+| `make demo-break` | Chèn một dòng mồ côi vào `core.fct_report_symptom` | `make quality` sau đó phải exit 1; `make transform` để sửa |
 | `make publish` | Đẩy `core` + `analytics` + `meta` lên kho dùng chung | in `KHỚP: N bảng, M dòng`, exit 0 |
 
 ## Nghiệm thu tái tạo trên dữ liệu VAERS thật (issue #34)
@@ -124,7 +124,7 @@ issue #57.
 | `Checksum lệch` khi `make landing-verify` / `make ingest` | file trong `data/landing/` bị sửa hoặc tải nhầm bản | tải lại đúng file theo sha256 trong `sources_landing.md`; chỉ khi chủ ý đổi dữ liệu mới `make landing-register` và ghi `decision_log.md` |
 | `checksum lệch` khi migrate | ai đó sửa file migration đã áp dụng | hoàn tác file đó, viết migration mới số lớn hơn |
 | `password authentication failed for user "etl_writer"` | đổi mật khẩu trong `.env` sau khi đã migrate | `make migrate` (cập nhật lại mật khẩu role) |
-| `relation "core.fct_main" does not exist` khi quality | chưa transform | `make transform` |
+| `relation "core.fct_report" does not exist` khi quality | chưa transform | `make transform` |
 | `QUALITY GATE FAILED` | có check `error` fail | đọc `docs/quality_report.md` hoặc trang Pipeline health; sửa dữ liệu/model, không nới ngưỡng nếu chưa ghi `decision_log.md` |
 | `make transform` đứng hàng chục phút ở một model `core` (gặp thật ở `report_duplicate_map`) | bảng vừa được dbt tạo chưa có thống kê, planner tưởng bảng rỗng và chọn kế hoạch sai; autovacuum chạy sau cũng không lập lại kế hoạch | kiểm `+post-hook: "analyze {{ this }}"` còn trong `transform/dbt_project.yml` mục `core` (decision #43). Đo thực tế: thiếu dòng này 73 phút chưa xong, có thì 10,6 giây |
 | Số dòng `dim_allergen` / `fct_report_allergen` lệch `cleaning_log.md` | từ điển openFDA crawl live nên đổi theo ngày | bình thường, không phải lỗi; xem mục nghiệm thu ở trên và issue #57 |
