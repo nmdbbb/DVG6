@@ -20,9 +20,15 @@ from api.schemas.surveillance import (
     ReportPage,
     Surveillance,
 )
-from api.schemas.symptom_clusters import ClusterId, SymptomClusterPage
+from api.schemas.symptom_clusters import (
+    ClusterId,
+    ClusterPrediction,
+    ClusterPredictionRequest,
+    SymptomClusterPage,
+)
 from api.schemas.uc8 import UC8ContributorPage, UC8Feature, UC8Monitoring, UC8Overview, UC8Version
 from api.services import uc8, uc8_monitor
+from api.services.cluster_prediction import predict_cluster
 from api.services.query import (
     OUTCOME_COLUMN,
     REPORT_TRAITS,
@@ -282,6 +288,12 @@ def symptom_clusters(
     conn.execute(text("set transaction isolation level repeatable read, read only"))
     conn.execute(text("set local max_parallel_workers_per_gather = 0"))
     return envelope(summarize(conn, f, focus), "analytics.mart_report_symptom", latest_as_of(conn))
+
+
+@router.post("/symptom-clusters/predict", response_model=Envelope[ClusterPrediction])
+def assign_symptom_cluster(body: ClusterPredictionRequest, conn: Connection = Depends(get_conn)):
+    prediction = predict_cluster(conn, body)
+    return envelope(prediction, "Mô hình phân cụm triệu chứng VAERS")
 
 
 @router.get("/uc8", response_model=Envelope[UC8Overview])

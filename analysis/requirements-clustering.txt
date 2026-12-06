@@ -2,3 +2,5 @@
 cuml-cu12==25.10.0
 scikit-learn==1.7.2
 joblib>=1.5,<2
+fastapi>=0.115,<1
+uvicorn>=0.30,<1

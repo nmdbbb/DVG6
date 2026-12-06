@@ -253,6 +253,31 @@ Mặc định của dashboard là `api/.symptom_clusters/` và thư mục này �
 khi commit hoặc build. Giữ các bản đã dùng để mở lại phạm vi cụm của hồ sơ.
 Khi mốc nạp kho thay đổi, chạy lại phân cụm trước khi hiển thị kết quả mới.
 
+### API gán báo cáo mới vào cụm
+
+`POST /surveillance/symptom-clusters/predict` nhận danh sách thuật ngữ MedDRA
+(`{"terms":["Rhinorrhoea","Cough","Nasal congestion"]}`) từ tài khoản bác sĩ
+hoặc quản trị. Kết quả gồm mã phiên bản và một trong các trạng thái `assigned`,
+`unassigned` hoặc `insufficient_terms`. Khi được gán, API trả mã cụm của
+dashboard và điểm thành viên HDBSCAN. Điểm này mô tả mức độ thuộc cụm.
+API dùng các cụm đã có và giữ nguyên kết quả đã công bố.
+
+Dùng môi trường CUDA của mô hình để chạy worker với tệp `model.joblib`
+do quá trình huấn luyện tạo ra. Worker kiểm tra phiên bản mà API yêu cầu.
+Dashboard FastAPI tiếp tục dùng CPU và kết nối tới worker trong mạng riêng.
+
+```sh
+export VAERS_CLUSTER_MODEL_PATH=/path/to/trusted/model.joblib
+python -m uvicorn api.cluster_worker:app --host 127.0.0.1 --port 18075
+```
+
+Đặt `VAERS_CLUSTER_WORKER_TOKEN` (ít nhất 32 ký tự) cùng giá trị cho worker
+và API dashboard bằng cấu hình riêng. Đặt `VAERS_CLUSTER_WORKER_URL` về địa
+chỉ worker mà API dashboard truy cập được. Ví dụ, với cả hai tiến trình
+trên cùng mạng host, dùng `http://127.0.0.1:18075`. Khi chạy bằng mạng bridge,
+hai dịch vụ cần kết nối được qua mạng nội bộ. Dùng cùng phiên bản cho mẫu
+đã công bố và tệp `model.joblib`.
+
 ## UC8 — Logistic Regression
 
 UC8 dùng các báo cáo COVID-19 năm 2021 đã khử trùng lặp. Nhãn dương có ít nhất

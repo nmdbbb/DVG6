@@ -93,6 +93,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
       CHAT_TIMEOUT_SECONDS: ${CHAT_TIMEOUT_SECONDS:-120}
+      VAERS_CLUSTER_WORKER_URL: ${VAERS_CLUSTER_WORKER_URL:-}
+      VAERS_CLUSTER_WORKER_TOKEN: ${VAERS_CLUSTER_WORKER_TOKEN:-}
     # Linux không có host.docker.internal sẵn; Docker Desktop (Windows/Mac) đã có và bỏ qua dòng này.
     extra_hosts:
       - "host.docker.internal:host-gateway"
