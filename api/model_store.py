@@ -94,7 +94,9 @@ def pin_current(kind: str, root: Path | None = None) -> None:
 
 def publish(kind: str, version: str, by: str, root: Path | None = None) -> dict:
     folder = kind_dir(kind, root)
-    required = [folder / f"{version}.joblib"] + ([folder / f"{version}.json"] if kind == "clusters" else [])
+    required = [folder / f"{version}.joblib"] + (
+        [folder / f"{version}.json"] if kind == "clusters" else []
+    )
     if not VERSION.fullmatch(version) or not all(p.is_file() for p in required):
         raise FileNotFoundError(version)
     previous = published(kind, root)
@@ -111,12 +113,17 @@ def history(kind: str, root: Path | None = None) -> list[dict]:
     path = kind_dir(kind, root) / "history.jsonl"
     if not path.is_file():
         return []
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = [
+        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
+    ]
     return rows[::-1]
 
 
 def meta(kind: str, version: str, root: Path | None = None) -> dict:
-    return read_json(kind_dir(kind, root) / f"{version}.meta.json") or {"version": version, "kind": kind}
+    return read_json(kind_dir(kind, root) / f"{version}.meta.json") or {
+        "version": version,
+        "kind": kind,
+    }
 
 
 def finish_job(job_id: str, root: Path | None = None, **changes) -> None:
@@ -141,7 +148,9 @@ def requested(kind: str, root: Path | None = None) -> str | None:
     if not (folder / f"{version}.joblib").is_file() and not (folder / f"{version}.json").is_file():
         return None
     past = history(kind, root)
-    allowed = {h["version"] for h in past} | {h.get("previous") for h in past} | {published(kind, root)}
+    allowed = (
+        {h["version"] for h in past} | {h.get("previous") for h in past} | {published(kind, root)}
+    )
     return version if version in allowed else None
 
 
@@ -160,8 +169,14 @@ def releases(kind: str, root: Path | None = None) -> dict:
     for version, at in seen.items():
         if (folder / f"{version}.joblib").is_file() or (folder / f"{version}.json").is_file():
             m = meta(kind, version)
-            rows.append({"version": version, "published_at": at, "trained_at": m.get("trained_at"),
-                         "window": m.get("window")})
+            rows.append(
+                {
+                    "version": version,
+                    "published_at": at,
+                    "trained_at": m.get("trained_at"),
+                    "window": m.get("window"),
+                }
+            )
     return {"published": current, "releases": rows}
 
 
@@ -176,7 +191,9 @@ class ModelVersionMiddleware:
             await self.app(scope, receive, send)
             return
         headers = dict(scope.get("headers") or [])
-        wanted = {k: headers[h].decode("latin-1").strip() for k, h in HEADERS.items() if h in headers}
+        wanted = {
+            k: headers[h].decode("latin-1").strip() for k, h in HEADERS.items() if h in headers
+        }
         token = _requested.set(wanted)
         try:
             await self.app(scope, receive, send)

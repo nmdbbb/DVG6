@@ -101,16 +101,19 @@ def snapshot_release(dsn: str) -> str | None:
                 )
             )
         _grant_release(conn, schema)
-        keep = {
-            snapshot_schema(r[0])
-            for r in conn.execute(
-                """
+        keep = (
+            {
+                snapshot_schema(r[0])
+                for r in conn.execute(
+                    """
                 select version from meta.dataset_release
                 where status <> 'revoked' order by created_at desc limit %s
                 """,
-                (KEEP_RELEASES,),
-            ).fetchall()
-        } | {schema}
+                    (KEEP_RELEASES,),
+                ).fetchall()
+            }
+            | {schema}
+        )
         for (name,) in conn.execute(
             "select nspname from pg_namespace where nspname like %s", (RELEASE_PREFIX + "%",)
         ).fetchall():

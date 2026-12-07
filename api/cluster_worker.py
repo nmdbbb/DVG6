@@ -97,7 +97,9 @@ def _model(model_dir: Path, version: str) -> FittedClustering:
         path = (model_dir / f"{version}.joblib").resolve(strict=True)
         model = _load(path, path.stat().st_mtime_ns)
     except FileNotFoundError:
-        raise HTTPException(409, "Worker chưa có trọng số của phiên bản phân cụm đang phục vụ.") from None
+        raise HTTPException(
+            409, "Worker chưa có trọng số của phiên bản phân cụm đang phục vụ."
+        ) from None
     if model.version != version:
         raise HTTPException(409, "Phiên bản worker không khớp kết quả phân cụm trên dashboard.")
     return model
@@ -152,7 +154,9 @@ def train(
     authorization: Annotated[str | None, Header()] = None,
 ):
     """Chạy analysis/symptom_clusters.py trên mẫu API đã xuất vào models/jobs/<job>/ và lưu thành ứng viên."""
-    if not hmac.compare_digest((authorization or "").encode(), b"Bearer " + request.app.state.token):
+    if not hmac.compare_digest(
+        (authorization or "").encode(), b"Bearer " + request.app.state.token
+    ):
         raise HTTPException(401, "Cần xác thực worker.")
     if not model_store.JOB_ID.fullmatch(body.job):
         raise HTTPException(422, "Mã job không hợp lệ.")
@@ -188,10 +192,22 @@ def _train_job(model_dir: Path, folder: Path, job: dict) -> dict:
     run = folder / "run"
     with (folder / "train.log").open("w", encoding="utf-8") as log:
         done = subprocess.run(
-            [sys.executable, "analysis/symptom_clusters.py", str(sample), str(run),
-             "--minimum-size", str(minimum_size), "--minimum-samples", str(minimum_samples),
-             "--minimum-term-reports", str(minimum_terms)],
-            cwd=root.parent, stdout=log, stderr=subprocess.STDOUT, check=False,
+            [
+                sys.executable,
+                "analysis/symptom_clusters.py",
+                str(sample),
+                str(run),
+                "--minimum-size",
+                str(minimum_size),
+                "--minimum-samples",
+                str(minimum_samples),
+                "--minimum-term-reports",
+                str(minimum_terms),
+            ],
+            cwd=root.parent,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            check=False,
         )
     if done.returncode != 0:
         tail = (folder / "train.log").read_text(encoding="utf-8").strip().splitlines()[-3:]
@@ -215,7 +231,10 @@ def _train_job(model_dir: Path, folder: Path, job: dict) -> dict:
         "clusters": metrics["clusters"],
         "coverage": metrics["coverage"],
         "stability": metrics["macro_cluster_jaccard"],
-        "config": {k: artifact["config"][k] for k in ("min_cluster_size", "min_samples", "min_term_reports")},
+        "config": {
+            k: artifact["config"][k]
+            for k in ("min_cluster_size", "min_samples", "min_term_reports")
+        },
         "profile": _term_profile(sample, artifact),
     }
     model_store.write_json(model_dir / f"{version}.meta.json", meta)

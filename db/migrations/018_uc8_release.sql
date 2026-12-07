@@ -7,8 +7,6 @@ create table ops.uc8_release (
     acted_at timestamptz not null default now(),
     note text not null
 );
-grant select, insert on ops.uc8_release to api_reader;
-grant usage on sequence ops.uc8_release_release_id_seq to api_reader;
 
 create table ops.uc8_candidate (
     model_version text primary key check (model_version ~ '^[0-9a-f]{16}$'),
@@ -16,6 +14,5 @@ create table ops.uc8_candidate (
     artifact_sha256 text not null check (artifact_sha256 ~ '^[0-9a-f]{64}$'),
     registered_at timestamptz not null default now()
 );
-grant select on ops.uc8_candidate to api_reader;
-grant select, insert on ops.uc8_candidate to etl_writer;
-grant select on ops.uc8_retrain_request, ops.uc8_release to etl_writer;
+
+-- Quyền cho api_reader và etl_writer nằm ở db/roles.sql.

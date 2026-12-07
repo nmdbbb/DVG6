@@ -10,9 +10,9 @@ from pathlib import Path
 from threading import Lock
 from uuid import uuid4
 
+import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-import psycopg
 from sqlalchemy import Connection, text
 
 from api.deps import engine, get_conn, require_role
@@ -26,7 +26,13 @@ router = APIRouter(
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="dataset-publish")
 _job_lock = Lock()
 _job_future: Future | None = None
-_job: dict = {"status": "idle", "version": None, "started_at": None, "finished_at": None, "logs": []}
+_job: dict = {
+    "status": "idle",
+    "version": None,
+    "started_at": None,
+    "finished_at": None,
+    "logs": [],
+}
 
 
 class RevokeRequest(BaseModel):
@@ -34,9 +40,10 @@ class RevokeRequest(BaseModel):
 
 
 def _latest_quality(conn: Connection):
-    return conn.execute(
-        text(
-            """
+    return (
+        conn.execute(
+            text(
+                """
             with latest as (
                 select run_id
                 from meta.quality_run
@@ -53,22 +60,29 @@ def _latest_quality(conn: Connection):
             from meta.quality_run q join latest l using (run_id)
             group by q.run_id
             """
+            )
         )
-    ).mappings().first()
+        .mappings()
+        .first()
+    )
 
 
 @router.get("/releases")
 def releases(conn: Connection = Depends(get_conn)):
-    rows = conn.execute(
-        text(
-            """
+    rows = (
+        conn.execute(
+            text(
+                """
             select version, quality_pct, status, record_count, quality_run_id,
                    created_at, revoked_at, revoked_reason
             from meta.dataset_release
             order by created_at desc, release_id desc
             """
+            )
         )
-    ).mappings().all()
+        .mappings()
+        .all()
+    )
     latest = _latest_quality(conn)
     quality_basis = "passed_checks_over_total_checks"
     latest_batch_at = conn.execute(
@@ -81,7 +95,9 @@ def releases(conn: Connection = Depends(get_conn)):
         "quality_basis": quality_basis,
         "publish_job": dict(_job),
     }
-    return envelope(payload, "meta.dataset_release, meta.quality_run", latest["ran_at"] if latest else None)
+    return envelope(
+        payload, "meta.dataset_release, meta.quality_run", latest["ran_at"] if latest else None
+    )
 
 
 def _run_publish(version: str, previous_version: str | None) -> None:
@@ -104,29 +120,49 @@ def _run_publish(version: str, previous_version: str | None) -> None:
         logs = output.splitlines()[-200:]
         if process.returncode:
             with engine.begin() as conn:
-                conn.execute(text("delete from meta.dataset_release where version = :version"), {"version": version})
+                conn.execute(
+                    text("delete from meta.dataset_release where version = :version"),
+                    {"version": version},
+                )
                 if previous_version:
                     conn.execute(
-                        text("update meta.dataset_release set status = 'published' where version = :version and status = 'legacy'"),
+                        text(
+                            "update meta.dataset_release set status = 'published' where version = :version and status = 'legacy'"
+                        ),
                         {"version": previous_version},
                     )
             with _job_lock:
-                _job.update({"status": "failed", "finished_at": datetime.now(UTC).isoformat(), "logs": logs})
+                _job.update(
+                    {"status": "failed", "finished_at": datetime.now(UTC).isoformat(), "logs": logs}
+                )
             return
         with _job_lock:
-            _job.update({"status": "success", "finished_at": datetime.now(UTC).isoformat(), "logs": logs})
+            _job.update(
+                {"status": "success", "finished_at": datetime.now(UTC).isoformat(), "logs": logs}
+            )
     except Exception as exc:
         try:
             with engine.begin() as conn:
-                conn.execute(text("delete from meta.dataset_release where version = :version"), {"version": version})
+                conn.execute(
+                    text("delete from meta.dataset_release where version = :version"),
+                    {"version": version},
+                )
                 if previous_version:
                     conn.execute(
-                        text("update meta.dataset_release set status = 'published' where version = :version and status = 'legacy'"),
+                        text(
+                            "update meta.dataset_release set status = 'published' where version = :version and status = 'legacy'"
+                        ),
                         {"version": previous_version},
                     )
         finally:
             with _job_lock:
-                _job.update({"status": "failed", "finished_at": datetime.now(UTC).isoformat(), "logs": [f"{type(exc).__name__}: {exc}"]})
+                _job.update(
+                    {
+                        "status": "failed",
+                        "finished_at": datetime.now(UTC).isoformat(),
+                        "logs": [f"{type(exc).__name__}: {exc}"],
+                    }
+                )
     finally:
         with _job_lock:
             _job_future = None
@@ -135,7 +171,11 @@ def _run_publish(version: str, previous_version: str | None) -> None:
 @router.get("/status")
 def publish_status():
     with _job_lock:
-        return envelope(dict(_job), "dashboard dataset publishing job", _job.get("finished_at") or _job.get("started_at"))
+        return envelope(
+            dict(_job),
+            "dashboard dataset publishing job",
+            _job.get("finished_at") or _job.get("started_at"),
+        )
 
 
 @router.post("/releases", status_code=202)
@@ -143,7 +183,9 @@ def publish_release(conn: Connection = Depends(get_conn)):
     """Publish the local warehouse using the established make publish script, then track its release."""
     global _job_future
     if os.environ.get("API_DATABASE_URL", "").strip():
-        raise HTTPException(409, "Phát hành chỉ được khởi chạy từ dashboard kết nối với warehouse local.")
+        raise HTTPException(
+            409, "Phát hành chỉ được khởi chạy từ dashboard kết nối với warehouse local."
+        )
     if not os.environ.get("SHARED_DATABASE_URL", "").strip():
         raise HTTPException(503, "Chưa cấu hình SHARED_DATABASE_URL cho kho phục vụ bác sĩ.")
 
@@ -155,14 +197,22 @@ def publish_release(conn: Connection = Depends(get_conn)):
     if quality is None or quality["n_checks"] == 0:
         raise HTTPException(409, "Chưa có lần đánh giá chất lượng để tạo phiên bản phát hành.")
     if quality["n_error_failed"]:
-        raise HTTPException(409, "Không thể phát hành: lần đánh giá chất lượng gần nhất còn kiểm tra mức lỗi chưa đạt.")
+        raise HTTPException(
+            409,
+            "Không thể phát hành: lần đánh giá chất lượng gần nhất còn kiểm tra mức lỗi chưa đạt.",
+        )
     latest_batch_at = conn.execute(
         text("select max(finished_at) from meta.ingestion_batch where status = 'success'")
     ).scalar_one_or_none()
     if latest_batch_at and latest_batch_at > quality["ran_at"]:
-        raise HTTPException(409, "Có lô nạp mới hơn lần đánh giá chất lượng. Chạy lại transform và quality trước khi phát hành.")
+        raise HTTPException(
+            409,
+            "Có lô nạp mới hơn lần đánh giá chất lượng. Chạy lại transform và quality trước khi phát hành.",
+        )
 
-    row_count = conn.execute(text("select count(*) from analytics.mart_report")).scalar_one_or_none()
+    row_count = conn.execute(
+        text("select count(*) from analytics.mart_report")
+    ).scalar_one_or_none()
     if row_count is None:
         raise HTTPException(409, "Không tìm thấy analytics.mart_report để phát hành.")
 
@@ -172,7 +222,9 @@ def publish_release(conn: Connection = Depends(get_conn)):
     previous = conn.execute(
         text("select version from meta.dataset_release where status = 'published' limit 1")
     ).scalar_one_or_none()
-    conn.execute(text("update meta.dataset_release set status = 'legacy' where status = 'published'"))
+    conn.execute(
+        text("update meta.dataset_release set status = 'legacy' where status = 'published'")
+    )
     conn.execute(
         text(
             """
@@ -190,10 +242,23 @@ def publish_release(conn: Connection = Depends(get_conn)):
     )
     conn.commit()
     with _job_lock:
-        _job.update({"status": "queued", "version": version, "started_at": None, "finished_at": None, "logs": []})
+        _job.update(
+            {
+                "status": "queued",
+                "version": version,
+                "started_at": None,
+                "finished_at": None,
+                "logs": [],
+            }
+        )
         _job_future = _executor.submit(_run_publish, version, previous)
     return envelope(
-        {"version": version, "status": "queued", "quality_pct": quality_pct, "record_count": row_count},
+        {
+            "version": version,
+            "status": "queued",
+            "quality_pct": quality_pct,
+            "record_count": row_count,
+        },
         "meta.dataset_release",
     )
 
@@ -201,12 +266,18 @@ def publish_release(conn: Connection = Depends(get_conn)):
 @router.post("/releases/{version}/revoke")
 def revoke_release(version: str, body: RevokeRequest, conn: Connection = Depends(get_conn)):
     if os.environ.get("API_DATABASE_URL", "").strip():
-        raise HTTPException(409, "Thu hồi phiên bản cần thao tác từ dashboard kết nối với warehouse local.")
+        raise HTTPException(
+            409, "Thu hồi phiên bản cần thao tác từ dashboard kết nối với warehouse local."
+        )
     target = os.environ.get("SHARED_DATABASE_URL", "").strip()
     if not target:
-        raise HTTPException(503, "Chưa cấu hình SHARED_DATABASE_URL để thu hồi bản đang phục vụ bác sĩ.")
+        raise HTTPException(
+            503, "Chưa cấu hình SHARED_DATABASE_URL để thu hồi bản đang phục vụ bác sĩ."
+        )
     exists = conn.execute(
-        text("select 1 from meta.dataset_release where version = :version and status = 'published'"),
+        text(
+            "select 1 from meta.dataset_release where version = :version and status = 'published'"
+        ),
         {"version": version},
     ).first()
     if not exists:
@@ -222,11 +293,15 @@ def revoke_release(version: str, body: RevokeRequest, conn: Connection = Depends
                 (body.reason.strip(), version),
             )
             if shared.rowcount == 0:
-                raise HTTPException(409, "Phiên bản chưa có trên kho phục vụ bác sĩ hoặc đã được đổi trạng thái.")
+                raise HTTPException(
+                    409, "Phiên bản chưa có trên kho phục vụ bác sĩ hoặc đã được đổi trạng thái."
+                )
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(502, f"Không thể đồng bộ thu hồi lên kho phục vụ bác sĩ: {type(exc).__name__}.") from exc
+        raise HTTPException(
+            502, f"Không thể đồng bộ thu hồi lên kho phục vụ bác sĩ: {type(exc).__name__}."
+        ) from exc
     result = conn.execute(
         text(
             """

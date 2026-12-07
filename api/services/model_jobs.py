@@ -77,7 +77,9 @@ def _train(job: dict) -> dict:
             detail = reply.json().get("detail")
         except ValueError:
             detail = None
-        raise RuntimeError(detail if isinstance(detail, str) else f"{name} lỗi {reply.status_code}.")
+        raise RuntimeError(
+            detail if isinstance(detail, str) else f"{name} lỗi {reply.status_code}."
+        )
     return reply.json()
 
 
@@ -91,8 +93,12 @@ def _run(job: dict) -> None:
         _update(current, state="succeeded", version=meta["version"], finished_at=model_store.now())
     except Exception as exc:  # noqa: BLE001 - mọi lỗi đều phải ghi vào job để quản trị viên thấy
         current = model_store.read_json(model_store.jobs_dir() / job["id"] / "job.json") or job
-        _update(current, state="failed", error=current.get("error") or str(exc) or type(exc).__name__,
-                finished_at=model_store.now())
+        _update(
+            current,
+            state="failed",
+            error=current.get("error") or str(exc) or type(exc).__name__,
+            finished_at=model_store.now(),
+        )
 
 
 def start(kind: str, start_date: date, end_date: date, sample_size: int, by: str) -> dict:
@@ -122,4 +128,9 @@ def recover() -> None:
     for job in jobs():
         # "training" để worker tự ghi kết quả; chỉ phần do API làm (xuất dữ liệu) mới bị cắt ngang.
         if job["state"] in ("queued", "exporting"):
-            _update(job, state="failed", error="API khởi động lại khi job đang chạy.", finished_at=model_store.now())
+            _update(
+                job,
+                state="failed",
+                error="API khởi động lại khi job đang chạy.",
+                finished_at=model_store.now(),
+            )

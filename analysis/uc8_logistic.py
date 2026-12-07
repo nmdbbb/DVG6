@@ -1,4 +1,5 @@
 """Train and score the UC8 logistic model for recorded VAERS outcomes."""
+
 import argparse
 import hashlib
 import json
@@ -45,7 +46,9 @@ VALUE_NAMES = {"UNKNOWN": "Không rõ", "MULTIPLE": "Nhiều giá trị", "F": "
 
 
 def json_file(path, data):
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
 
 
 def file_sha256(path):
@@ -57,41 +60,57 @@ def merge_outcomes(cohort, archive_path, expected_sha256):
     if file_sha256(archive_path) != expected_sha256:
         raise ValueError("VAERS archive differs from the registered snapshot checksum.")
     with ZipFile(archive_path) as archive:
-        members = [name for name in archive.namelist()
-                   if Path(name).name.upper() == "2021VAERSDATA.CSV"]
+        members = [
+            name for name in archive.namelist() if Path(name).name.upper() == "2021VAERSDATA.CSV"
+        ]
         if len(members) != 1:
             raise ValueError("Expected one 2021VAERSDATA.csv member.")
         with archive.open(members[0]) as source:
-            raw = pd.read_csv(source, encoding="cp1252", dtype="string",
-                              usecols=["VAERS_ID", "RECVDATE", *CORE_FLAGS, *EXTRA_FLAGS])
+            raw = pd.read_csv(
+                source,
+                encoding="cp1252",
+                dtype="string",
+                usecols=["VAERS_ID", "RECVDATE", *CORE_FLAGS, *EXTRA_FLAGS],
+            )
     raw["report_key"] = pd.to_numeric(raw["VAERS_ID"].str.strip(), errors="coerce")
     raw = raw.loc[raw["report_key"].isin(cohort["report_key"])].copy()
     raw["report_key"] = raw["report_key"].astype("int64")
-    raw["recvdate"] = pd.to_datetime(raw["RECVDATE"].str.strip(), format="%m/%d/%Y", errors="coerce")
+    raw["recvdate"] = pd.to_datetime(
+        raw["RECVDATE"].str.strip(), format="%m/%d/%Y", errors="coerce"
+    )
     for flag in (*CORE_FLAGS, *EXTRA_FLAGS):
         raw[flag] = raw[flag].str.strip().str.upper().eq("Y").fillna(False).astype(bool)
-    raw["core_outcome_mask"] = sum(raw[flag].astype("uint8") * (1 << idx)
-                                   for idx, flag in enumerate(CORE_FLAGS))
+    raw["core_outcome_mask"] = sum(
+        raw[flag].astype("uint8") * (1 << idx) for idx, flag in enumerate(CORE_FLAGS)
+    )
     flags = raw[[*RAW_KEYS, *EXTRA_FLAGS]].drop_duplicates()
     if flags.duplicated(list(RAW_KEYS)).any():
         raise ValueError("Source reports disagree on supplemental flags for a canonical report.")
-    merged = cohort.merge(flags, on=list(RAW_KEYS), how="left", validate="one_to_one", indicator=True)
+    merged = cohort.merge(
+        flags, on=list(RAW_KEYS), how="left", validate="one_to_one", indicator=True
+    )
     unmatched = int(merged["_merge"].ne("both").sum())
     if unmatched:
-        raise ValueError(f"{unmatched:,} warehouse reports do not match the source ID, date and four flags.")
+        raise ValueError(
+            f"{unmatched:,} warehouse reports do not match the source ID, date and four flags."
+        )
     base = merged["core_outcome_mask"].ne(0)
     supplemental = merged[list(EXTRA_FLAGS)].any(axis=1)
     target = (base | supplemental).astype("int8")
-    counts = {flag: int(((merged["core_outcome_mask"].to_numpy() >> idx) & 1).sum())
-              for idx, flag in enumerate(CORE_FLAGS)}
+    counts = {
+        flag: int(((merged["core_outcome_mask"].to_numpy() >> idx) & 1).sum())
+        for idx, flag in enumerate(CORE_FLAGS)
+    }
     counts.update({flag: int(merged[flag].sum()) for flag in EXTRA_FLAGS})
     mask = merged["core_outcome_mask"].to_numpy(dtype="uint8")
     for index, flag in enumerate(EXTRA_FLAGS, start=len(CORE_FLAGS)):
         mask |= merged[flag].to_numpy(dtype="uint8") << index
     return mask, {
-        "positive": int(target.sum()), "core_four_positive": int(base.sum()),
+        "positive": int(target.sum()),
+        "core_four_positive": int(base.sum()),
         "positive_from_supplemental_flags_only": int((supplemental & ~base).sum()),
-        "flag_counts": counts, "source_matched_reports": len(merged),
+        "flag_counts": counts,
+        "source_matched_reports": len(merged),
     }
 
 
@@ -101,15 +120,19 @@ def period_features(frame):
         result[column] = result[column].str.strip().str.upper().replace("", "UNKNOWN")
     result["sex"] = result["sex"].where(result["sex"].isin(["F", "M"]), "UNKNOWN")
     days = pd.to_numeric(frame["onset_days"], errors="coerce")
-    result["onset_group"] = pd.cut(
-        days, bins=[-1, 1, 7, 30, 365], labels=["0-1", "2-7", "8-30", "31-365"]
-    ).astype("string").fillna("UNKNOWN")
+    result["onset_group"] = (
+        pd.cut(days, bins=[-1, 1, 7, 30, 365], labels=["0-1", "2-7", "8-30", "31-365"])
+        .astype("string")
+        .fillna("UNKNOWN")
+    )
     count = pd.to_numeric(frame["symptom_count"], errors="coerce")
     # A zero after removing explicit outcomes can reveal that a report contained
     # only outcome terms. Keep it in the common low-count reference group.
-    result["symptom_group"] = pd.cut(
-        count, bins=[-1, 2, 5, 9, np.inf], labels=["0-2", "3-5", "6-9", "10+"]
-    ).astype("string").fillna("0-2")
+    result["symptom_group"] = (
+        pd.cut(count, bins=[-1, 2, 5, 9, np.inf], labels=["0-2", "3-5", "6-9", "10+"])
+        .astype("string")
+        .fillna("0-2")
+    )
     return result[list(FEATURES)]
 
 
@@ -134,12 +157,19 @@ def train_density(cohort, y, seed=0):
     for column in CATEGORICAL:
         values = groups[column].to_numpy(dtype=object)
         categories = sorted(set(values.tolist()))
-        features[column] = {"kind": "categorical", "categories": categories, **{
-            name: [float((values[mask] == c).mean()) if mask.any() else 0.0 for c in categories]
-            for name, mask in labels.items()}}
+        features[column] = {
+            "kind": "categorical",
+            "categories": categories,
+            **{
+                name: [float((values[mask] == c).mean()) if mask.any() else 0.0 for c in categories]
+                for name, mask in labels.items()
+            },
+        }
     for column, cap in NUMERIC.items():
         values = pd.to_numeric(cohort[column], errors="coerce").to_numpy(dtype=float)
-        keep = np.isfinite(values) & (values >= 0) & (values <= (cap if cap is not None else np.inf))
+        keep = (
+            np.isfinite(values) & (values >= 0) & (values <= (cap if cap is not None else np.inf))
+        )
         top = max(float(np.quantile(values[keep], 0.99)), 1.0)
         grid = np.linspace(0, top, DENSITY_GRID)
         entry = {"kind": "kde", "x": np.round(grid, 4).tolist()}
@@ -152,9 +182,16 @@ def train_density(cohort, y, seed=0):
                 continue
             kde = gaussian_kde(sample)
             entry[name] = np.round(kde(grid) + kde(-grid), 8).tolist()
-        entry["missing"] = {name: float((~keep & mask).sum() / max(mask.sum(), 1)) for name, mask in labels.items()}
+        entry["missing"] = {
+            name: float((~keep & mask).sum() / max(mask.sum(), 1)) for name, mask in labels.items()
+        }
         features[column] = entry
-    return {"reports": int(len(y)), "serious": int(y.sum()), "bandwidth": "scott", "features": features}
+    return {
+        "reports": int(len(y)),
+        "serious": int(y.sum()),
+        "bandwidth": "scott",
+        "features": features,
+    }
 
 
 def supported_categories(frame, train):
@@ -181,7 +218,9 @@ def align_categories(frame, levels):
 def operating_threshold(y, scores):
     precision, recall, thresholds = precision_recall_curve(y, scores)
     total = precision[:-1] + recall[:-1]
-    f1 = np.divide(2 * precision[:-1] * recall[:-1], total, where=total > 0, out=np.zeros_like(total))
+    f1 = np.divide(
+        2 * precision[:-1] * recall[:-1], total, where=total > 0, out=np.zeros_like(total)
+    )
     return float(thresholds[int(f1.argmax())])
 
 
@@ -189,7 +228,9 @@ def evaluate(y, scores, threshold):
     predicted = scores >= threshold
     tn, fp, fn, tp = map(int, confusion_matrix(y, predicted, labels=[0, 1]).ravel())
     return {
-        "reports": len(y), "positive": int(y.sum()), "prevalence": float(y.mean()),
+        "reports": len(y),
+        "positive": int(y.sum()),
+        "prevalence": float(y.mean()),
         "average_precision": float(average_precision_score(y, scores)),
         "roc_auc": float(roc_auc_score(y, scores)),
         "precision": float(precision_score(y, predicted, zero_division=0)),
@@ -205,25 +246,36 @@ def odds_table(encoder, fit, aligned_train, y_train):
     interval = fit.conf_int()
     rows = []
     index = 1
-    for column, categories, drop in zip(FEATURES, encoder.categories_, encoder.drop_idx_, strict=True):
+    for column, categories, drop in zip(
+        FEATURES, encoder.categories_, encoder.drop_idx_, strict=True
+    ):
         reference = categories[int(drop)]
         for category in categories:
             if category == reference:
                 continue
             in_level = aligned_train[column].eq(category).to_numpy(dtype=bool)
-            rows.append({
-                "feature": column, "category": category, "reference": reference,
-                "train_reports": int(in_level.sum()), "train_positive": int(y_train[in_level].sum()),
-                "log_odds": fit.params[index], "odds_ratio": np.exp(fit.params[index]),
-                "ci95_low": np.exp(interval[index, 0]), "ci95_high": np.exp(interval[index, 1]),
-            })
+            rows.append(
+                {
+                    "feature": column,
+                    "category": category,
+                    "reference": reference,
+                    "train_reports": int(in_level.sum()),
+                    "train_positive": int(y_train[in_level].sum()),
+                    "log_odds": fit.params[index],
+                    "odds_ratio": np.exp(fit.params[index]),
+                    "ci95_low": np.exp(interval[index, 0]),
+                    "ci95_high": np.exp(interval[index, 1]),
+                }
+            )
             index += 1
     return pd.DataFrame(rows)
 
 
 def figures(odds, y, scores, path):
     # Keep every coefficient in the CSV and plot supported levels for easier reading.
-    shown = odds.loc[odds["train_reports"].ge(200) & odds["train_positive"].ge(10)].reset_index(drop=True)
+    shown = odds.loc[odds["train_reports"].ge(200) & odds["train_positive"].ge(10)].reset_index(
+        drop=True
+    )
     fig, ax = plt.subplots(figsize=(10, max(4.5, 0.34 * len(shown) + 2)), layout="constrained")
     y_pos = np.arange(len(shown))
     labels = [
@@ -232,10 +284,21 @@ def figures(odds, y, scores, path):
         for row in shown.itertuples()
     ]
     estimate = shown["odds_ratio"].to_numpy()
-    ax.errorbar(estimate, y_pos, xerr=[estimate - shown["ci95_low"], shown["ci95_high"] - estimate],
-                fmt="o", capsize=3, color="#205e92")
-    ax.set(yticks=y_pos, yticklabels=labels, xscale="log", xlabel="Odds ratio hiệu chỉnh (KTC 95%, thang log)",
-           title="UC8 · Đặc điểm liên quan đến báo cáo có cờ nghiêm trọng")
+    ax.errorbar(
+        estimate,
+        y_pos,
+        xerr=[estimate - shown["ci95_low"], shown["ci95_high"] - estimate],
+        fmt="o",
+        capsize=3,
+        color="#205e92",
+    )
+    ax.set(
+        yticks=y_pos,
+        yticklabels=labels,
+        xscale="log",
+        xlabel="Odds ratio hiệu chỉnh (KTC 95%, thang log)",
+        title="UC8 · Đặc điểm liên quan đến báo cáo có cờ nghiêm trọng",
+    )
     ax.axvline(1, linestyle="--", linewidth=1, color="#64748b")
     ax.invert_yaxis()
     ax.grid(axis="x", alpha=0.23)
@@ -246,7 +309,13 @@ def figures(odds, y, scores, path):
     fig, ax = plt.subplots(figsize=(6.6, 4.3), layout="constrained")
     ax.step(recall, precision, where="post", color="#205e92", label="Logistic Regression")
     ax.axhline(y.mean(), linestyle="--", color="#64748b", label="Tỷ lệ nhãn dương trong tập test")
-    ax.set(xlim=(0, 1), ylim=(0, 1), xlabel="Recall", ylabel="Precision", title="UC8 · Precision–Recall trên tập test")
+    ax.set(
+        xlim=(0, 1),
+        ylim=(0, 1),
+        xlabel="Recall",
+        ylabel="Precision",
+        title="UC8 · Precision–Recall trên tập test",
+    )
     ax.legend(frameon=False)
     ax.grid(alpha=0.2)
     fig.savefig(path / "precision_recall.png", dpi=165)
@@ -254,8 +323,11 @@ def figures(odds, y, scores, path):
 
 
 def read_cohort(path):
-    return pd.read_csv(path, dtype={"age_group": "string", "sex": "string", "manufacturer": "string",
-                                   "dose": "string"}, parse_dates=["recvdate"])
+    return pd.read_csv(
+        path,
+        dtype={"age_group": "string", "sex": "string", "manufacturer": "string", "dose": "string"},
+        parse_dates=["recvdate"],
+    )
 
 
 def fit_model(args):
@@ -282,9 +354,12 @@ def fit_model(args):
     train = splits["train"]
     levels = supported_categories(features, train)
     aligned, unseen = align_categories(features, levels)
-    encoder = OneHotEncoder(categories=[levels[column] for column in FEATURES],
-                            drop=[reference for reference, _ in FEATURES.values()],
-                            sparse_output=False, handle_unknown="error")
+    encoder = OneHotEncoder(
+        categories=[levels[column] for column in FEATURES],
+        drop=[reference for reference, _ in FEATURES.values()],
+        sparse_output=False,
+        handle_unknown="error",
+    )
     encoder.fit(aligned.loc[train])
     design = encoder.transform(aligned)
     x_train = sm.add_constant(design[train], has_constant="add")
@@ -297,52 +372,93 @@ def fit_model(args):
     validation = splits["validation"]
     threshold = operating_threshold(y[validation], scores[validation])
     metrics = {
-        name: {"first_received": dates[mask].min().date().isoformat(),
-               "last_received": dates[mask].max().date().isoformat(),
-               **evaluate(y[mask], scores[mask], threshold)}
+        name: {
+            "first_received": dates[mask].min().date().isoformat(),
+            "last_received": dates[mask].max().date().isoformat(),
+            **evaluate(y[mask], scores[mask], threshold),
+        }
         for name, mask in splits.items()
     }
     provenance = {
-        "cohort_sha256": file_sha256(args.cohort), "source_archive_sha256": args.sha256,
+        "cohort_sha256": file_sha256(args.cohort),
+        "source_archive_sha256": args.sha256,
         "cohort_export": json.loads(args.export_metadata.read_text(encoding="utf-8")),
     }
-    identity = [provenance, list(FEATURES), levels, args.validation_from, args.test_from,
-                np.round(result.params, 12).tolist()]
+    identity = [
+        provenance,
+        list(FEATURES),
+        levels,
+        args.validation_from,
+        args.test_from,
+        np.round(result.params, 12).tolist(),
+    ]
     version = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:16]
     args.output.mkdir(parents=True, exist_ok=True)
     odd_ratios = odds_table(encoder, result, aligned.loc[train], y[train])
     odd_ratios.to_csv(args.output / "odds_ratios.csv", index=False)
     test = splits["test"]
     report = {
-        "version": version, "model": "Logistic Regression (binomial GLM with logit link)",
+        "version": version,
+        "model": "Logistic Regression (binomial GLM with logit link)",
         "provenance": provenance,
-        "threshold": threshold, "threshold_source": "Maximum F1 on temporal validation",
-        "target": {"definition": list((*CORE_FLAGS, *EXTRA_FLAGS)), "negative": "none of the six flags recorded as Y", **audit},
-        "label_checks": {"removed_outcome_terms": int(cohort["removed_term_count"].sum()),
-                         "reports_with_removed_terms": int(cohort["removed_term_count"].gt(0).sum()),
-                         "reports_without_retained_terms": int(cohort["symptom_count"].eq(0).sum()),
-                         "zero_policy": "Included in the 0–2 reference bin"},
-        "onset_checks": {"onset_after_received_set_unknown": int(cohort["onset_after_received"].sum()),
-                         "onset_over_365_days_set_unknown": int(cohort["onset_days"].gt(365).sum())},
-        "features": {column: {"reference": reference, "levels_in_train": levels[column], "unseen_levels": unseen[column]}
-                     for column, (reference, _) in FEATURES.items()},
+        "threshold": threshold,
+        "threshold_source": "Maximum F1 on temporal validation",
+        "target": {
+            "definition": list((*CORE_FLAGS, *EXTRA_FLAGS)),
+            "negative": "none of the six flags recorded as Y",
+            **audit,
+        },
+        "label_checks": {
+            "removed_outcome_terms": int(cohort["removed_term_count"].sum()),
+            "reports_with_removed_terms": int(cohort["removed_term_count"].gt(0).sum()),
+            "reports_without_retained_terms": int(cohort["symptom_count"].eq(0).sum()),
+            "zero_policy": "Included in the 0–2 reference bin",
+        },
+        "onset_checks": {
+            "onset_after_received_set_unknown": int(cohort["onset_after_received"].sum()),
+            "onset_over_365_days_set_unknown": int(cohort["onset_days"].gt(365).sum()),
+        },
+        "features": {
+            column: {
+                "reference": reference,
+                "levels_in_train": levels[column],
+                "unseen_levels": unseen[column],
+            }
+            for column, (reference, _) in FEATURES.items()
+        },
         "coefficient_ci": "95% Wald, HC0 robust covariance, train",
         "splits": metrics,
-        "versions": {"python": platform.python_version(), "sklearn": sklearn.__version__,
-                     "statsmodels": statsmodels.__version__, "pandas": pd.__version__},
+        "versions": {
+            "python": platform.python_version(),
+            "sklearn": sklearn.__version__,
+            "statsmodels": statsmodels.__version__,
+            "pandas": pd.__version__,
+        },
     }
     json_file(args.output / "metrics.json", report)
     figures(odd_ratios, y[test], scores[test], args.output)
-    bundle = {"version": version, "levels": levels, "encoder": encoder, "coefficients": result.params.copy(),
-              "threshold": threshold, "inputs": list(FEATURES), "versions": report["versions"],
-              "density": train_density(cohort.loc[train], np.asarray(y)[train.to_numpy()])}
+    bundle = {
+        "version": version,
+        "levels": levels,
+        "encoder": encoder,
+        "coefficients": result.params.copy(),
+        "threshold": threshold,
+        "inputs": list(FEATURES),
+        "versions": report["versions"],
+        "density": train_density(cohort.loc[train], np.asarray(y)[train.to_numpy()]),
+    }
     joblib.dump(bundle, args.output / "model.joblib")
     # Verify that saved coefficients and preprocessing reproduce the held-out scores.
     saved = joblib.load(args.output / "model.joblib")
     reproduced = score(saved, cohort.loc[test])
     np.testing.assert_allclose(reproduced["serious_flag_score"], scores[test], atol=1e-12, rtol=0)
-    print(json.dumps({"version": version, "threshold": threshold, "target": audit, "test": metrics["test"]},
-                     ensure_ascii=False), flush=True)
+    print(
+        json.dumps(
+            {"version": version, "threshold": threshold, "target": audit, "test": metrics["test"]},
+            ensure_ascii=False,
+        ),
+        flush=True,
+    )
 
 
 def score(bundle, frame):
@@ -350,8 +466,13 @@ def score(bundle, frame):
     values = bundle["encoder"].transform(aligned)
     coefficients = bundle["coefficients"]
     scores = expit(coefficients[0] + values @ coefficients[1:])
-    return pd.DataFrame({"serious_flag_score": scores,
-                         "predicted_serious_flag": (scores >= bundle["threshold"]).astype(int)}, index=frame.index)
+    return pd.DataFrame(
+        {
+            "serious_flag_score": scores,
+            "predicted_serious_flag": (scores >= bundle["threshold"]).astype(int),
+        },
+        index=frame.index,
+    )
 
 
 def add_density(args):
@@ -363,10 +484,15 @@ def add_density(args):
     train = cohort["recvdate"].lt(pd.Timestamp(args.validation_from))
     levels = supported_categories(period_features(cohort), train)
     if levels != bundle["levels"]:
-        raise ValueError("Cohort/validation cutoff does not reproduce the bundle's training levels.")
+        raise ValueError(
+            "Cohort/validation cutoff does not reproduce the bundle's training levels."
+        )
     bundle["density"] = train_density(cohort.loc[train], y[train.to_numpy()])
     joblib.dump(bundle, args.model)
-    print(json.dumps({"version": bundle["version"], "train_reports": bundle["density"]["reports"]}), flush=True)
+    print(
+        json.dumps({"version": bundle["version"], "train_reports": bundle["density"]["reports"]}),
+        flush=True,
+    )
 
 
 def main():
@@ -397,7 +523,9 @@ def main():
         add_density(args)
     else:
         model = joblib.load(args.model)
-        score(model, pd.read_csv(args.input, dtype={"dose": "string"})).to_csv(args.output, index=False)
+        score(model, pd.read_csv(args.input, dtype={"dose": "string"})).to_csv(
+            args.output, index=False
+        )
 
 
 if __name__ == "__main__":

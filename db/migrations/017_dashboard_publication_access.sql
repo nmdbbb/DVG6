@@ -1,1 +1,1 @@
-grant usage on schema ops to etl_writer;
+-- Quyền cho etl_writer nằm ở db/roles.sql.

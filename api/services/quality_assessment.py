@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-
 RULE_DIMENSIONS = {
     "latest_batch_freshness_days": "timeliness",
     "vaers_symptoms_unpivot_reconciliation": "consistency",
@@ -17,6 +16,7 @@ RULE_TABLES = {
     "fct_report_dedup_reconciliation": "core.fct_report_raw",
     "fct_report_symptom_distinct_reports_le_fct_report": "core.fct_report",
 }
+
 
 def dimension_for_check(check_name: str, check_source: str) -> str | None:
     """Classify rule and dbt test names without hiding unclassified checks."""
@@ -33,7 +33,9 @@ def dimension_for_check(check_name: str, check_source: str) -> str | None:
     return None
 
 
-def assessed_table_for_check(check_name: str, check_source: str, available_tables: list[str]) -> str | None:
+def assessed_table_for_check(
+    check_name: str, check_source: str, available_tables: list[str]
+) -> str | None:
     if check_source == "rules":
         return RULE_TABLES.get(check_name)
 
@@ -62,7 +64,9 @@ def add_check_detail(check: dict, table_rows: dict[str, int]) -> dict:
     if check["check_name"] == "latest_batch_freshness_days":
         basis = "timeliness age in days"
     elif observed is not None and denominator and denominator > 0:
-        violation_pct = float(max(Decimal(0), min(Decimal(1), observed / Decimal(denominator))) * 100)
+        violation_pct = float(
+            max(Decimal(0), min(Decimal(1), observed / Decimal(denominator))) * 100
+        )
         basis = "observed count divided by profiled table rows"
         if check["check_name"] in {
             "vaers_symptoms_unpivot_reconciliation",

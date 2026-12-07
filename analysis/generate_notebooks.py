@@ -424,7 +424,9 @@ ADMIN_NOTEBOOKS = [
 for filename, title, description, code in ADMIN_NOTEBOOKS:
     notebook = {
         "cells": [
-            make_cell("markdown", f"# Tổng quan dữ liệu — {title}\n\n{description}\n\n{ADMIN_NOTE}"),
+            make_cell(
+                "markdown", f"# Tổng quan dữ liệu — {title}\n\n{description}\n\n{ADMIN_NOTE}"
+            ),
             make_cell("code", ADMIN_SETUP),
             make_cell("code", code),
         ],
@@ -441,36 +443,54 @@ for filename, title, description, code in ADMIN_NOTEBOOKS:
     )
 
 MODEL_CELLS = [
-    ("markdown", "# EDA mô hình\n\n"
-     "Tái lập trang **Mô hình hỗ trợ › EDA mô hình** (`/models/eda`): so bản mô hình đang công bố với dữ liệu "
-     "mới trong một khoảng ngày nhận. Code trong `analysis/model_eda.py`, cùng phép đo và ngưỡng với "
-     "`api/services/model_drift.py`; đọc kho bằng role `analyst` và đọc tệp mô hình trong `models/`.\n\n"
-     "Cần thêm `statsmodels`, `scikit-learn` cùng bản lúc train (1.7.2) để mở tệp `.joblib`."),
-    ("code", SETUP + """from analysis import model_eda
+    (
+        "markdown",
+        "# EDA mô hình\n\n"
+        "Tái lập trang **Mô hình hỗ trợ › EDA mô hình** (`/models/eda`): so bản mô hình đang công bố với dữ liệu "
+        "mới trong một khoảng ngày nhận. Code trong `analysis/model_eda.py`, cùng phép đo và ngưỡng với "
+        "`api/services/model_drift.py`; đọc kho bằng role `analyst` và đọc tệp mô hình trong `models/`.\n\n"
+        "Cần thêm `statsmodels`, `scikit-learn` cùng bản lúc train (1.7.2) để mở tệp `.joblib`.",
+    ),
+    (
+        "code",
+        SETUP
+        + """from analysis import model_eda
 
 # Mặc định như trang web: từ đầu tháng thứ hai trước tháng mới nhất tới ngày nhận lớn nhất.
 START, END = model_eda.default_window()
 print(f"Khoảng dữ liệu mới: {START} – {END}")
-"""),
-    ("markdown", "## Kết cục nghiêm trọng (UC8)\n\n"
-     "Điểm mô hình là P(cờ nghiêm trọng | các trường). Trên tập train, với mọi nhóm của mỗi trường, tỷ lệ thực tế "
-     "bằng điểm trung bình (kỳ vọng). Trên dữ liệu mới, nhóm nào có thực tế lệch kỳ vọng nghĩa là quan hệ giữa "
-     "trường đó và cờ nghiêm trọng đã đổi.\n\n"
-     "- Mức lệch: trung bình |thực tế − kỳ vọng| theo số báo cáo (điểm %). Kiểm định chi-bình phương trên các nhóm "
-     "(phương sai Σp(1−p)); tỷ lệ chung dùng kiểm định z hai phía.\n"
-     "- **Cần train lại**: p < 0,01 và lệch ≥ 5 điểm. **Cần xem**: p < 0,05 và lệch ≥ 2 điểm.\n"
-     "- PSI của phân phối đầu vào (so với `profile` của tập train) chỉ để tham khảo, không tạo cảnh báo."),
-    ("code", """uc8 = model_eda.uc8_drift(START, END)
+""",
+    ),
+    (
+        "markdown",
+        "## Kết cục nghiêm trọng (UC8)\n\n"
+        "Điểm mô hình là P(cờ nghiêm trọng | các trường). Trên tập train, với mọi nhóm của mỗi trường, tỷ lệ thực tế "
+        "bằng điểm trung bình (kỳ vọng). Trên dữ liệu mới, nhóm nào có thực tế lệch kỳ vọng nghĩa là quan hệ giữa "
+        "trường đó và cờ nghiêm trọng đã đổi.\n\n"
+        "- Mức lệch: trung bình |thực tế − kỳ vọng| theo số báo cáo (điểm %). Kiểm định chi-bình phương trên các nhóm "
+        "(phương sai Σp(1−p)); tỷ lệ chung dùng kiểm định z hai phía.\n"
+        "- **Cần train lại**: p < 0,01 và lệch ≥ 5 điểm. **Cần xem**: p < 0,05 và lệch ≥ 2 điểm.\n"
+        "- PSI của phân phối đầu vào (so với `profile` của tập train) chỉ để tham khảo, không tạo cảnh báo.",
+    ),
+    (
+        "code",
+        """uc8 = model_eda.uc8_drift(START, END)
 print(f"Bản {uc8['version']} · train {uc8['trained']} · {uc8['reports']:,} báo cáo · {uc8['status']}")
 print(f"Thực tế {uc8['observed_rate']:.1%} so với kỳ vọng {uc8['expected_rate']:.1%} (p = {uc8['p_value']:.2g})")
 display(uc8['conditional'])
 model_eda.plot_uc8(uc8)
-display(uc8['inputs'])"""),
-    ("markdown", "## Cụm triệu chứng\n\n"
-     "So phân phối thuật ngữ của mô hình (đã chuẩn hóa tổng bằng 1) giữa mẫu train và khoảng mới bằng PSI: "
-     "≥ 0,1 **cần xem**, ≥ 0,25 **cần train lại**. Train lại cả khi tỷ lệ báo cáo thiếu thuật ngữ "
-     "(< 2 thuật ngữ của mô hình, không gán được cụm) tăng ≥ 10 điểm %."),
-    ("code", """try:
+display(uc8['inputs'])""",
+    ),
+    (
+        "markdown",
+        "## Cụm triệu chứng\n\n"
+        "So phân phối thuật ngữ của mô hình (đã chuẩn hóa tổng bằng 1) giữa mẫu train và khoảng mới bằng PSI: "
+        "≥ 0,1 **cần xem**, ≥ 0,25 **cần train lại**. Train lại cả khi tỷ lệ báo cáo thiếu thuật ngữ "
+        "(< 2 thuật ngữ của mô hình, không gán được cụm) tăng ≥ 10 điểm %.",
+    ),
+    (
+        "code",
+        """try:
     clusters = model_eda.clusters_drift(START, END)
 except FileNotFoundError as error:  # chưa công bố bản phân cụm nào
     print(error)
@@ -479,18 +499,27 @@ else:
     print(f"Thiếu thuật ngữ: train {clusters['train_insufficient_share']:.0%} → "
           f"{clusters['current_insufficient_share']:.0%}")
     display(clusters['terms'])
-    model_eda.plot_clusters(clusters)"""),
+    model_eda.plot_clusters(clusters)""",
+    ),
 ]
-(MODEL_DIR / "01_eda_mo_hinh.ipynb").write_text(json.dumps({
-    "cells": [make_cell(kind, text) for kind, text in MODEL_CELLS],
-    "metadata": {
-        "dvg6": {"page": "models_eda"},
-        "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
-        "language_info": {"name": "python", "version": "3.11"},
-    },
-    "nbformat": 4,
-    "nbformat_minor": 5,
-}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+(MODEL_DIR / "01_eda_mo_hinh.ipynb").write_text(
+    json.dumps(
+        {
+            "cells": [make_cell(kind, text) for kind, text in MODEL_CELLS],
+            "metadata": {
+                "dvg6": {"page": "models_eda"},
+                "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+                "language_info": {"name": "python", "version": "3.11"},
+            },
+            "nbformat": 4,
+            "nbformat_minor": 5,
+        },
+        ensure_ascii=False,
+        indent=1,
+    )
+    + "\n",
+    encoding="utf-8",
+)
 
 print(
     f"Generated {len(WORKFLOWS)} doctor notebooks in {DOCTOR_DIR} and {len(ADMIN_NOTEBOOKS)} in {ADMIN_DIR}"

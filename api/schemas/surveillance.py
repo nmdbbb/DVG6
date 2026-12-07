@@ -7,7 +7,16 @@ from api.schemas.explore import DateRange
 from api.schemas.uc8 import UC8Flag
 from api.services.query import Outcome
 
-GroupBy = Literal["age_group", "sex", "manufacturer", "product", "state_code", "vaccine_type", "dose_series", "lot"]
+GroupBy = Literal[
+    "age_group",
+    "sex",
+    "manufacturer",
+    "product",
+    "state_code",
+    "vaccine_type",
+    "dose_series",
+    "lot",
+]
 
 
 class ReportBucket(BaseModel):

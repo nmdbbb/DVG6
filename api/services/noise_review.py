@@ -17,10 +17,13 @@ def build_noise_review(
     k: int = 10,
 ) -> dict:
     """Score a deterministic sample; returned flags are review candidates, not failures."""
-    total_reports = int(conn.execute(text("select count(*) from analytics.mart_report")).scalar_one())
-    prevalence_rows = conn.execute(
-        text(
-            """
+    total_reports = int(
+        conn.execute(text("select count(*) from analytics.mart_report")).scalar_one()
+    )
+    prevalence_rows = (
+        conn.execute(
+            text(
+                """
             select symptom, count(*)::bigint as report_count,
                    100.0 * count(*) / nullif(:total_reports, 0) as prevalence_pct
             from analytics.mart_report_symptom
@@ -29,13 +32,16 @@ def build_noise_review(
             order by report_count desc, symptom
             limit :max_symptoms
             """
-        ),
-        {
-            "total_reports": total_reports,
-            "min_prevalence_pct": min_prevalence_pct,
-            "max_symptoms": max_symptoms,
-        },
-    ).mappings().all()
+            ),
+            {
+                "total_reports": total_reports,
+                "min_prevalence_pct": min_prevalence_pct,
+                "max_symptoms": max_symptoms,
+            },
+        )
+        .mappings()
+        .all()
+    )
     symptoms = [str(row["symptom"]) for row in prevalence_rows]
     if not symptoms:
         raise ValueError("Không có triệu chứng nào đạt ngưỡng prevalence đã chọn.")
@@ -78,11 +84,11 @@ def build_noise_review(
     scored = score_symptom_profiles(profiles, symptoms, k=k)
 
     scored["review_reason"] = scored.apply(
-        lambda row: "k-NN + mẫu hiếm"
-        if row["knn_review_top_1pct"] and row["pattern_review_top_1pct"]
-        else "k-NN"
-        if row["knn_review_top_1pct"]
-        else "Mẫu hiếm",
+        lambda row: (
+            "k-NN + mẫu hiếm"
+            if row["knn_review_top_1pct"] and row["pattern_review_top_1pct"]
+            else "k-NN" if row["knn_review_top_1pct"] else "Mẫu hiếm"
+        ),
         axis=1,
     )
     scored = scored.sort_values("knn_hamming_score", ascending=False).reset_index(drop=True)
@@ -103,8 +109,12 @@ def build_noise_review(
             "warehouse_reports": total_reports,
             "knn_candidates": int(scored["knn_review_top_1pct"].sum()),
             "rare_pattern_candidates": int(scored["pattern_review_top_1pct"].sum()),
-            "overlap_candidates": int((scored["knn_review_top_1pct"] & scored["pattern_review_top_1pct"]).sum()),
-            "unique_candidates": int((scored["knn_review_top_1pct"] | scored["pattern_review_top_1pct"]).sum()),
+            "overlap_candidates": int(
+                (scored["knn_review_top_1pct"] & scored["pattern_review_top_1pct"]).sum()
+            ),
+            "unique_candidates": int(
+                (scored["knn_review_top_1pct"] | scored["pattern_review_top_1pct"]).sum()
+            ),
         },
         "symptoms": [dict(row) for row in prevalence_rows],
         "points": [

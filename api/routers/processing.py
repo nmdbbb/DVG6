@@ -21,7 +21,9 @@ from api.services.noise_review import build_noise_review, build_report_sensitivi
 from common.db import assert_local
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/processing", tags=["processing"], dependencies=[Depends(require_role("admin"))])
+router = APIRouter(
+    prefix="/processing", tags=["processing"], dependencies=[Depends(require_role("admin"))]
+)
 
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="transform")
 _lock = Lock()
@@ -147,7 +149,9 @@ def _run_transform() -> None:
                     _state["stages"][stage]["status"] = "failed"
                     _state["status"] = "failed"
                     _state["finished_at"] = _now()
-                _log(f"dbt failed in {stage} with exit code {return_code}; later stages were stopped.")
+                _log(
+                    f"dbt failed in {stage} with exit code {return_code}; later stages were stopped."
+                )
                 return
             with _lock:
                 _state["stages"][stage]["status"] = "success"
@@ -180,7 +184,9 @@ def _run_transform() -> None:
                 _state["stages"]["quality"]["status"] = "failed"
                 _state["status"] = "failed"
                 _state["finished_at"] = _now()
-            _log(f"Data quality assessment failed with exit code {quality_return_code}; publishing is not allowed.")
+            _log(
+                f"Data quality assessment failed with exit code {quality_return_code}; publishing is not allowed."
+            )
             return
         with _lock:
             _state["stages"]["quality"]["status"] = "success"
@@ -210,14 +216,18 @@ def transform_status():
             "stages": {key: dict(value) for key, value in _state["stages"].items()},
             "logs": list(_state["logs"]),
         }
-    return envelope(snapshot, "dashboard transform runner", snapshot["finished_at"] or snapshot["started_at"])
+    return envelope(
+        snapshot, "dashboard transform runner", snapshot["finished_at"] or snapshot["started_at"]
+    )
 
 
 @router.post("/transform", status_code=202)
 def start_transform(conn: Connection = Depends(get_conn)):
     global _future
     if os.environ.get("API_DATABASE_URL", "").strip():
-        raise HTTPException(409, "Dashboard transforms are enabled only for the local PostgreSQL warehouse.")
+        raise HTTPException(
+            409, "Dashboard transforms are enabled only for the local PostgreSQL warehouse."
+        )
     try:
         assert_local("dashboard transform")
     except SystemExit as exc:
@@ -232,7 +242,9 @@ def start_transform(conn: Connection = Depends(get_conn)):
         if active_ingestion:
             raise HTTPException(409, "Wait for the active ingestion batch before transforming.")
         if not any((_PROJECT_DIR / "models" / stage).is_dir() for stage in _DBT_STAGES):
-            raise HTTPException(503, f"dbt project model folders were not found under {_PROJECT_DIR}.")
+            raise HTTPException(
+                503, f"dbt project model folders were not found under {_PROJECT_DIR}."
+            )
 
         _state.update(
             {
@@ -267,9 +279,10 @@ def noise_review_status():
 
 @router.get("/noise-review/report/{report_key}")
 def noise_review_report_detail(report_key: int, conn: Connection = Depends(get_conn)):
-    row = conn.execute(
-        text(
-            """
+    row = (
+        conn.execute(
+            text(
+                """
             select r.report_key, r.recvdate,
                    coalesce(array_agg(distinct s.symptom order by s.symptom)
                        filter (where s.symptom is not null), '{}') as symptoms
@@ -278,9 +291,12 @@ def noise_review_report_detail(report_key: int, conn: Connection = Depends(get_c
             where r.report_key = :report_key
             group by r.report_key, r.recvdate
             """
-        ),
-        {"report_key": report_key},
-    ).mappings().first()
+            ),
+            {"report_key": report_key},
+        )
+        .mappings()
+        .first()
+    )
     if row is None:
         raise HTTPException(404, "Không tìm thấy báo cáo trong dữ liệu analytics hiện tại.")
     return envelope(dict(row), "noise review report detail")
@@ -311,7 +327,9 @@ def start_noise_review(
 ):
     global _noise_future
     if transform_is_running():
-        raise HTTPException(409, "Hãy đợi transform và đánh giá chất lượng hoàn tất trước khi rà soát noise.")
+        raise HTTPException(
+            409, "Hãy đợi transform và đánh giá chất lượng hoàn tất trước khi rà soát noise."
+        )
     active_ingestion = conn.execute(
         text("select count(*) from meta.ingestion_batch where status = 'running'")
     ).scalar_one()

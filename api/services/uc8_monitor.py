@@ -1,4 +1,5 @@
 """Retrospective UC8 performance and feature distributions by received date."""
+
 from dataclasses import replace
 from datetime import date
 
@@ -62,37 +63,58 @@ def summarize_monitor(conn: Connection, artifact: UC8Snapshot, f: Filters) -> di
         eligible = in_month & heldout
         observed, estimate = actual[eligible], predicted[eligible]
         correct = int((observed & estimate).sum())
-        series.append({
-            "month": str(bucket.astype("datetime64[D]")), "reports": int(in_month.sum()),
-            "observed": int(actual[in_month].sum()), "predicted": int(predicted[in_month].sum()),
-            "test_reports": len(observed),
-            "test_precision": correct / int(estimate.sum()) if estimate.any() else None,
-            "test_recall": correct / int(observed.sum()) if observed.any() else None,
-            "test_ap": _average_precision(observed, scores[eligible]) if len(observed) else None,
-            "test_brier": float(np.mean((scores[eligible] - observed) ** 2)) if len(observed) else None,
-        })
+        series.append(
+            {
+                "month": str(bucket.astype("datetime64[D]")),
+                "reports": int(in_month.sum()),
+                "observed": int(actual[in_month].sum()),
+                "predicted": int(predicted[in_month].sum()),
+                "test_reports": len(observed),
+                "test_precision": correct / int(estimate.sum()) if estimate.any() else None,
+                "test_recall": correct / int(observed.sum()) if observed.any() else None,
+                "test_ap": (
+                    _average_precision(observed, scores[eligible]) if len(observed) else None
+                ),
+                "test_brier": (
+                    float(np.mean((scores[eligible] - observed) ** 2)) if len(observed) else None
+                ),
+            }
+        )
 
     shifts = []
     for name, labels in dimensions.items():
         levels = artifact.arrays[name]
         left = np.bincount(levels[baseline], minlength=len(labels))
         right = np.bincount(levels[current], minlength=len(labels))
-        shifts.append({
-            "feature": name, "divergence": _divergence(left, right),
-            "levels": [{"label": label, "baseline": int(left[i]), "current": int(right[i])}
-                       for i, label in enumerate(labels) if left[i] or right[i]],
-        })
+        shifts.append(
+            {
+                "feature": name,
+                "divergence": _divergence(left, right),
+                "levels": [
+                    {"label": label, "baseline": int(left[i]), "current": int(right[i])}
+                    for i, label in enumerate(labels)
+                    if left[i] or right[i]
+                ],
+            }
+        )
     return {
-        "version": artifact.metadata["version"], "threshold": artifact.metadata["threshold"],
+        "version": artifact.metadata["version"],
+        "threshold": artifact.metadata["threshold"],
         "baseline": {"start": train_from, "end": train_to, "reports": len(baseline)},
-        "current": {"start": f.recv_from or artifact.metadata["start"],
-                    "end": f.recv_to or artifact.metadata["end"], "reports": len(current)},
+        "current": {
+            "start": f.recv_from or artifact.metadata["start"],
+            "end": f.recv_to or artifact.metadata["end"],
+            "reports": len(current),
+        },
         "test": {"start": test_from, "end": test_to, "reports": int(heldout.sum())},
-        "months": series, "shifts": shifts,
+        "months": series,
+        "shifts": shifts,
     }
 
 
-def contributors(conn: Connection, artifact: UC8Snapshot, f: Filters, feature: str, value: str, page: int) -> dict:
+def contributors(
+    conn: Connection, artifact: UC8Snapshot, f: Filters, feature: str, value: str, page: int
+) -> dict:
     levels = _dimensions(artifact)[feature]
     if value not in levels:
         raise HTTPException(422, "Không có giá trị đặc trưng này trong UC8.")
@@ -100,11 +122,19 @@ def contributors(conn: Connection, artifact: UC8Snapshot, f: Filters, feature: s
     selected = scope[artifact.arrays[feature][scope] == levels.index(value)]
     days = artifact.arrays["day"]
     order = np.lexsort((artifact.keys[selected], days[selected]))[::-1]
-    indices = selected[order[(page - 1) * 25:page * 25]]
+    indices = selected[order[(page - 1) * 25 : page * 25]]
     keys = artifact.keys[indices].tolist()
     flags = artifact.flags_for(keys)
-    return {"total": len(selected), "reports": [
-        {"report_key": key, "received": str(days[index]), "flags": recorded,
-         "score": float(artifact.arrays["score"][index]), "predicted": bool(artifact.arrays["predicted"][index])}
-        for index, key, recorded in zip(indices, keys, flags, strict=True)
-    ]}
+    return {
+        "total": len(selected),
+        "reports": [
+            {
+                "report_key": key,
+                "received": str(days[index]),
+                "flags": recorded,
+                "score": float(artifact.arrays["score"][index]),
+                "predicted": bool(artifact.arrays["predicted"][index]),
+            }
+            for index, key, recorded in zip(indices, keys, flags, strict=True)
+        ],
+    }

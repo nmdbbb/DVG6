@@ -11,7 +11,11 @@ from api.deps import get_conn, require_role
 from api.schemas.common import Envelope, envelope
 from api.schemas.meta import Batch, LayerTable, QualityCheck, QualityRun, Source
 from api.services.ops import batch_rows, layer_rows, quality_run_rows
-from api.services.quality_assessment import add_check_detail, assessed_table_for_check, dimension_for_check
+from api.services.quality_assessment import (
+    add_check_detail,
+    assessed_table_for_check,
+    dimension_for_check,
+)
 
 router = APIRouter(prefix="/meta", tags=["meta"], dependencies=[Depends(require_role("admin"))])
 
@@ -123,7 +127,13 @@ def quality_assessment(conn: Connection = Depends(get_conn)):
     )
     if run is None:
         return envelope(
-            {"run": None, "assessed_batch": None, "latest_successful_batch": None, "checks": [], "tables": []},
+            {
+                "run": None,
+                "assessed_batch": None,
+                "latest_successful_batch": None,
+                "checks": [],
+                "tables": [],
+            },
             "meta.quality_run, meta.ingestion_batch, meta.table_profile, meta.column_profile",
         )
 
@@ -146,20 +156,25 @@ def quality_assessment(conn: Connection = Depends(get_conn)):
 
     assessed_batch = None
     if run_data["batch_id"]:
-        assessed_batch = conn.execute(
-            text(
-                """
+        assessed_batch = (
+            conn.execute(
+                text(
+                    """
                 select batch_id, source_name, source_mode, started_at, finished_at,
                        status, rows_fetched, row_count
                 from meta.ingestion_batch where batch_id = cast(:batch_id as uuid)
                 """
-            ),
-            {"batch_id": run_data["batch_id"]},
-        ).mappings().first()
+                ),
+                {"batch_id": run_data["batch_id"]},
+            )
+            .mappings()
+            .first()
+        )
 
-    latest_batch = conn.execute(
-        text(
-            """
+    latest_batch = (
+        conn.execute(
+            text(
+                """
             select batch_id, source_name, source_mode, started_at, finished_at,
                    status, rows_fetched, row_count
             from meta.ingestion_batch
@@ -167,8 +182,11 @@ def quality_assessment(conn: Connection = Depends(get_conn)):
             order by finished_at desc nulls last
             limit 1
             """
+            )
         )
-    ).mappings().first()
+        .mappings()
+        .first()
+    )
 
     profile_rows = [
         dict(row)

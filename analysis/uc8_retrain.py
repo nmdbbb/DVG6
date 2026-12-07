@@ -51,7 +51,9 @@ def _profile(aligned: pd.DataFrame) -> dict:
 def fit_from_warehouse(cohort_csv: Path, model_dir: Path, start: str, end: str) -> dict:
     cohort = read_cohort(cohort_csv)
     if len(cohort) < MIN_REPORTS:
-        raise ValueError(f"Khoảng đã chọn chỉ có {len(cohort):,} báo cáo; cần ít nhất {MIN_REPORTS:,}.")
+        raise ValueError(
+            f"Khoảng đã chọn chỉ có {len(cohort):,} báo cáo; cần ít nhất {MIN_REPORTS:,}."
+        )
     if cohort["report_key"].duplicated().any() or cohort["recvdate"].isna().any():
         raise ValueError("Cohort phải có mỗi báo cáo một dòng và ngày nhận hợp lệ.")
     y = cohort["core_outcome_mask"].ne(0).to_numpy(dtype="int8")

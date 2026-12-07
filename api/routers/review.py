@@ -55,11 +55,13 @@ def _insights(conn: Connection, f: Filters) -> dict:
     ]
     counts = (
         conn.execute(
-            text(f"""
+            text(
+                f"""
         select count(*) as reports, count(*) filter (where r.numdays >= 0) as valid,
                {", ".join(bands)}
         from {MART} r{where}
-    """),
+    """
+            ),
             params,
         )
         .mappings()
@@ -103,21 +105,42 @@ def _signals_page(conn: Connection, f: Filters, method: SignalMethod):
     version = warehouse_version(conn)
     compute = find_disproportionality if method == "disproportionality" else find_signals
     return run_cached(
-        conn, "surveillance-signals", f, {"version": version, "method": method},
+        conn,
+        "surveillance-signals",
+        f,
+        {"version": version, "method": method},
         lambda: compute(conn, f, version),
     )
 
 
 def _signal_statuses(conn: Connection, user: CurrentUser, data: SignalList) -> SignalList:
     if user.role != "doctor" or not data.signals:
-        return data.model_copy(update={"signals": data.signals[:DISPLAY_LIMIT], "new_total": 0 if not data.signals else None})
-    values = dict(conn.execute(text("""
+        return data.model_copy(
+            update={
+                "signals": data.signals[:DISPLAY_LIMIT],
+                "new_total": 0 if not data.signals else None,
+            }
+        )
+    values = dict(
+        conn.execute(
+            text(
+                """
         select signal_id, status from ops.surveillance_signal_status
         where owner = :owner and signal_id = any(:ids)
-    """), {"owner": user.username, "ids": [item.id for item in data.signals]}).all())
-    return data.model_copy(update={"signals": [
-        item.model_copy(update={"status": values.get(item.id, "new")}) for item in data.signals[:DISPLAY_LIMIT]
-    ], "new_total": sum(values.get(item.id, "new") == "new" for item in data.signals)})
+    """
+            ),
+            {"owner": user.username, "ids": [item.id for item in data.signals]},
+        ).all()
+    )
+    return data.model_copy(
+        update={
+            "signals": [
+                item.model_copy(update={"status": values.get(item.id, "new")})
+                for item in data.signals[:DISPLAY_LIMIT]
+            ],
+            "new_total": sum(values.get(item.id, "new") == "new" for item in data.signals),
+        }
+    )
 
 
 @router.get("/signals", response_model=Envelope[SignalList])
@@ -140,10 +163,14 @@ class SignalStatusUpdate(BaseModel):
     status: SignalStatus
 
 
-def _resolve_signal(conn: Connection, scope: ReviewScope, method: SignalMethod, key: str, version: str):
+def _resolve_signal(
+    conn: Connection, scope: ReviewScope, method: SignalMethod, key: str, version: str
+):
     if not scope.symptom or scope.co_symptom or scope.onset_band or scope.uc8_version:
         raise HTTPException(422, "Hãy chọn đúng phạm vi báo cáo của tín hiệu.")
-    filters = Filters(**scope.model_dump(exclude={"co_symptom", "onset_band", "cluster_id", "uc8_version"}))
+    filters = Filters(
+        **scope.model_dump(exclude={"co_symptom", "onset_band", "cluster_id", "uc8_version"})
+    )
     record = find_signal(conn, filters, method, version, key)
     if record is None:
         raise HTTPException(409, "Tín hiệu đã thay đổi. Mở lại danh sách tín hiệu để kiểm tra.")
@@ -152,41 +179,61 @@ def _resolve_signal(conn: Connection, scope: ReviewScope, method: SignalMethod, 
 
 @router.post("/signal-status", response_model=Envelope[SignalStatus])
 def update_signal_status(
-    body: SignalStatusUpdate, user: CurrentUser = Depends(doctor), conn: Connection = Depends(get_conn),
+    body: SignalStatusUpdate,
+    user: CurrentUser = Depends(doctor),
+    conn: Connection = Depends(get_conn),
 ):
     conn.execute(text("set transaction isolation level repeatable read"))
     conn.execute(text("set local max_parallel_workers_per_gather = 0"))
     _resolve_signal(conn, body.scope, body.method, body.id, warehouse_version(conn))
     try:
-        conn.execute(text("""
+        conn.execute(
+            text(
+                """
             insert into ops.surveillance_signal_status(owner, signal_id, status)
             values (:owner, :id, :status)
             on conflict (owner, signal_id) do update set status = excluded.status, updated_at = now()
-        """), {"owner": user.username, "id": body.id, "status": body.status})
+        """
+            ),
+            {"owner": user.username, "id": body.id, "status": body.status},
+        )
         conn.commit()
     except DBAPIError as exc:
         if getattr(exc.orig, "sqlstate", None) == "40001":
-            raise HTTPException(409, "Có lượt cập nhật đồng thời. Hãy tải lại rồi thử lại.") from exc
+            raise HTTPException(
+                409, "Có lượt cập nhật đồng thời. Hãy tải lại rồi thử lại."
+            ) from exc
         raise
     return envelope(body.status, "ops.surveillance_signal_status")
 
 
 @router.get("/review-indicators", response_model=Envelope[ReviewIndicators])
 def review_indicators(
-    f: Filters = Depends(get_filters), user: CurrentUser = Depends(doctor),
+    f: Filters = Depends(get_filters),
+    user: CurrentUser = Depends(doctor),
     conn: Connection = Depends(get_conn),
 ):
     conn.execute(text("set local max_parallel_workers_per_gather = 0"))
-    active = conn.execute(text("""
+    active = conn.execute(
+        text(
+            """
         select count(*) from ops.surveillance_review
         where owner = :owner and status in ('reviewing','follow_up')
-    """), {"owner": user.username}).scalar_one()
+    """
+        ),
+        {"owner": user.username},
+    ).scalar_one()
     signals, as_of = _signals_page(conn, f, "temporal")
     listed = _signal_statuses(conn, user, signals)
-    return envelope(dict(
-        active=active, marked=listed.total if listed.covered else None,
-        new=listed.new_total if listed.covered else None,
-    ), "ops.surveillance_review", as_of)
+    return envelope(
+        dict(
+            active=active,
+            marked=listed.total if listed.covered else None,
+            new=listed.new_total if listed.covered else None,
+        ),
+        "ops.surveillance_review",
+        as_of,
+    )
 
 
 def _require_storage(conn: Connection) -> None:
@@ -223,12 +270,17 @@ def create_review(
     conn.execute(text("set transaction isolation level repeatable read"))
     conn.execute(text("set local max_parallel_workers_per_gather = 0"))
     _require_storage(conn)
-    params = {**body.model_dump(exclude={"scope", "report_keys", "signal_id", "signal_method"}), "owner": user.username}
+    params = {
+        **body.model_dump(exclude={"scope", "report_keys", "signal_id", "signal_method"}),
+        "owner": user.username,
+    }
     saved = (
         conn.execute(
-            text(f"""
+            text(
+                f"""
         select {REVIEW_COLUMNS} from {REVIEWS} where id = :id and owner = :owner
-    """),
+    """
+            ),
             params,
         )
         .mappings()
@@ -241,10 +293,12 @@ def create_review(
     keys = sorted(set(body.report_keys))
     counts = (
         conn.execute(
-            text(f"""
+            text(
+                f"""
         select count(*) as total, count(*) filter (where r.report_key = any(:keys)) as selected
         from {MART} r{where_sql(clauses)}
-    """),
+    """
+            ),
             {**bind, "keys": keys},
         )
         .mappings()
@@ -259,7 +313,9 @@ def create_review(
             raise HTTPException(422, "Chọn phạm vi từ một nguồn rà soát.")
         signal = _resolve_signal(conn, body.scope, body.signal_method, body.signal_id, version)
         if signal.observed != counts["total"]:
-            raise HTTPException(409, "Số báo cáo không còn khớp tín hiệu. Hãy kiểm tra lại danh sách.")
+            raise HTTPException(
+                409, "Số báo cáo không còn khớp tín hiệu. Hãy kiểm tra lại danh sách."
+            )
     evidence = capture_evidence(conn, clauses, bind, body.scope.recv_from, body.scope.recv_to)
     params.update(
         scope=json.dumps(body.scope.model_dump(mode="json"), ensure_ascii=False),
@@ -273,24 +329,31 @@ def create_review(
     try:
         row = (
             conn.execute(
-                text(f"""
+                text(
+                    f"""
             insert into {REVIEWS} (id, owner, scope, title, note, status, report_keys, reports,
                                    warehouse_version, warehouse_as_of, signal, evidence)
             values (:id, :owner, cast(:scope as jsonb), :title, :note, :status, :report_keys, :reports,
                     :version, :as_of, cast(:signal as jsonb), cast(:evidence as jsonb))
             on conflict (id) do nothing returning {REVIEW_COLUMNS}
-        """),
+        """
+                ),
                 params,
             )
             .mappings()
             .first()
         )
         if row and signal:
-            conn.execute(text("""
+            conn.execute(
+                text(
+                    """
                 insert into ops.surveillance_signal_status(owner, signal_id, status)
                 values (:owner, :signal_id, 'reviewing')
                 on conflict (owner, signal_id) do nothing
-            """), {"owner": user.username, "signal_id": signal.id})
+            """
+                ),
+                {"owner": user.username, "signal_id": signal.id},
+            )
         conn.commit()
     except DBAPIError as exc:
         if getattr(exc.orig, "sqlstate", None) == "40001":
@@ -314,12 +377,14 @@ def update_review(
     try:
         row = (
             conn.execute(
-                text(f"""
+                text(
+                    f"""
             update {REVIEWS}
             set title = :title, note = :note, status = :status,
                 revision = revision + 1, updated_at = now()
             where id = :id and owner = :owner and revision = :revision returning {REVIEW_COLUMNS}
-        """),
+        """
+                ),
                 params,
             )
             .mappings()
@@ -333,9 +398,11 @@ def update_review(
             raise HTTPException(503, STORAGE_UNAVAILABLE) from exc
         raise
     owned = conn.execute(
-        text(f"""
+        text(
+            f"""
         select 1 from {REVIEWS} where id = :id and owner = :owner
-    """),
+    """
+        ),
         params,
     ).scalar()
     if owned:

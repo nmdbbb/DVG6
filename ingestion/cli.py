@@ -96,7 +96,9 @@ def run_vaers_all(
     endpoint: str = typer.Option(None, "--endpoint", "-e", help=ENDPOINT_HELP),
     limit: int = typer.Option(None, help="Giới hạn số bản ghi mỗi connector (dùng thử)."),
     snapshot_as_of: str = typer.Option(
-        None, "--snapshot-as-of", help="Chọn snapshot theo ngày YYYY-MM-DD; mặc định mới nhất mỗi năm."
+        None,
+        "--snapshot-as-of",
+        help="Chọn snapshot theo ngày YYYY-MM-DD; mặc định mới nhất mỗi năm.",
     ),
 ) -> None:
     """Nạp ba bảng VAERS theo snapshot mới nhất hoặc ngày snapshot đã chọn."""

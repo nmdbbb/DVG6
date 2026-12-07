@@ -229,7 +229,11 @@ def run_a1(split_by_manufacturer: bool = False) -> dict[str, pl.DataFrame]:
             makers = ("PFIZER-BIONTECH", "MODERNA", "JANSSEN")
             colors = ("#4C78A8", "#F58518", "#54A24B")
             for maker, color in zip(makers, colors, strict=True):
-                values = maker_counts[maker].fillna(0).to_numpy() if maker in maker_counts else np.zeros(len(symptoms))
+                values = (
+                    maker_counts[maker].fillna(0).to_numpy()
+                    if maker in maker_counts
+                    else np.zeros(len(symptoms))
+                )
                 ax.bar(x, values, bottom=bottom, label=maker, color=color)
                 bottom += values
             ax.set_title("Top 10 symptom report counts by manufacturer", fontsize=14, pad=10)
@@ -248,14 +252,23 @@ def run_a1(split_by_manufacturer: bool = False) -> dict[str, pl.DataFrame]:
         ax.grid(axis="y", linestyle="--", linewidth=0.6, alpha=0.35)
         ax.set_axisbelow(True)
         ax.spines[["top", "right"]].set_visible(False)
-        _save_plot(fig, "01_frequency_by_manufacturer.png" if split_by_manufacturer else "01_frequency_total.png")
+        _save_plot(
+            fig,
+            (
+                "01_frequency_by_manufacturer.png"
+                if split_by_manufacturer
+                else "01_frequency_total.png"
+            ),
+        )
 
     if split_by_manufacturer:
-        outputs["manufacturer_count_note"] = pl.DataFrame({
-            "interpretation": [
-                "Overall frequency counts each report once per symptom. Manufacturer segments count distinct report-manufacturer pairs; reports listing multiple manufacturers can occur in multiple segments, so stacked totals may exceed overall unique-report counts."
-            ]
-        })
+        outputs["manufacturer_count_note"] = pl.DataFrame(
+            {
+                "interpretation": [
+                    "Overall frequency counts each report once per symptom. Manufacturer segments count distinct report-manufacturer pairs; reports listing multiple manufacturers can occur in multiple segments, so stacked totals may exceed overall unique-report counts."
+                ]
+            }
+        )
     return outputs
 
 
@@ -753,8 +766,13 @@ def run_a12(group_by: str = "age_group", top_n: int = 10) -> dict[str, pl.DataFr
         raise ValueError("top_n must be a positive integer")
 
     require_core_relations(
-        "fct_report", "fct_report_symptom", "fct_report_vaccine", "dim_symptom",
-        "dim_vaccine", "dim_age_group", "dim_sex",
+        "fct_report",
+        "fct_report_symptom",
+        "fct_report_vaccine",
+        "dim_symptom",
+        "dim_vaccine",
+        "dim_age_group",
+        "dim_sex",
     )
     require_nonempty_core("fct_report")
     group_expr = dimensions[group_by]
@@ -799,11 +817,14 @@ def run_a12(group_by: str = "age_group", top_n: int = 10) -> dict[str, pl.DataFr
     frame = stats.to_pandas()
     symptom_order = (
         frame.groupby("symptom_name", as_index=False)["symptom_reports"]
-        .sum().sort_values(["symptom_reports", "symptom_name"], ascending=[False, True])
-        .head(top_n)["symptom_name"].tolist()
+        .sum()
+        .sort_values(["symptom_reports", "symptom_name"], ascending=[False, True])
+        .head(top_n)["symptom_name"]
+        .tolist()
     )
     group_totals = (
-        frame.groupby("group_value", as_index=False)["group_reports"].max()
+        frame.groupby("group_value", as_index=False)["group_reports"]
+        .max()
         .sort_values(["group_reports", "group_value"], ascending=[False, True])
     )
     labels = group_totals["group_value"].astype(str).tolist()
@@ -811,12 +832,16 @@ def run_a12(group_by: str = "age_group", top_n: int = 10) -> dict[str, pl.DataFr
     visible = [label for label in labels if not label.upper().startswith("UNKNOWN")][:10]
     if group_by == "age_group":
         age_order = ["5-11", "12-15", "16-18", "19-30", "31-50", "51-65", "66+"]
-        visible.sort(key=lambda value: age_order.index(value) if value in age_order else len(age_order))
+        visible.sort(
+            key=lambda value: age_order.index(value) if value in age_order else len(age_order)
+        )
     elif group_by == "sex":
         sex_order = {"F": 0, "M": 1}
         visible.sort(key=lambda value: (sex_order.get(value, 2), value))
     elif group_by in {"report_year", "dose_series"}:
-        visible.sort(key=lambda value: (not value.isdigit(), int(value) if value.isdigit() else value))
+        visible.sort(
+            key=lambda value: (not value.isdigit(), int(value) if value.isdigit() else value)
+        )
     visible += unknown[:1]
 
     ncols = 2
@@ -830,12 +855,21 @@ def run_a12(group_by: str = "age_group", top_n: int = 10) -> dict[str, pl.DataFr
         values = data.set_index("group_value")["symptom_pct"].reindex(visible)
         image = ax.imshow(
             np.ma.masked_invalid(values.to_numpy(dtype=float).reshape(1, -1)),
-            cmap="YlOrRd", vmin=0, vmax=color_max, aspect="auto", interpolation="none",
+            cmap="YlOrRd",
+            vmin=0,
+            vmax=color_max,
+            aspect="auto",
+            interpolation="none",
         )
         images.append(image)
         ax.set_title(symptom, fontsize=11, pad=8, loc="left", fontweight="semibold")
-        ax.set_xticks(range(len(visible)), [fill(value, width=16, break_long_words=False) for value in visible],
-                      rotation=55, ha="right", rotation_mode="anchor")
+        ax.set_xticks(
+            range(len(visible)),
+            [fill(value, width=16, break_long_words=False) for value in visible],
+            rotation=55,
+            ha="right",
+            rotation_mode="anchor",
+        )
         ax.set_yticks([])
         ax.set_xlabel(group_by.replace("_", " ").title(), fontsize=9)
         for idx, group_value in enumerate(visible):
@@ -844,24 +878,36 @@ def run_a12(group_by: str = "age_group", top_n: int = 10) -> dict[str, pl.DataFr
                 continue
             row = cell.iloc[0]
             pct = float(row["symptom_pct"] or 0)
-            ax.text(idx, 0, f"{pct:.1f}%\n{int(row['symptom_reports']):,}/{int(row['group_reports']):,}",
-                    ha="center", va="center", fontsize=7,
-                    color="white" if pct >= color_max * 0.58 else "#222222")
+            ax.text(
+                idx,
+                0,
+                f"{pct:.1f}%\n{int(row['symptom_reports']):,}/{int(row['group_reports']):,}",
+                ha="center",
+                va="center",
+                fontsize=7,
+                color="white" if pct >= color_max * 0.58 else "#222222",
+            )
         ax.set_xticks(np.arange(-0.5, len(visible), 1), minor=True)
         ax.set_yticks([-0.5, 0.5], minor=True)
         ax.grid(which="minor", color="white", linewidth=1.0)
         ax.tick_params(which="minor", bottom=False, left=False)
         ax.set_xlim(-0.5, len(visible) - 0.5)
-    for ax in axes.flat[len(symptom_order):]:
+    for ax in axes.flat[len(symptom_order) :]:
         ax.set_visible(False)
     fig.suptitle(
         f"Top {len(symptom_order)} symptom reporting by {group_by.replace('_', ' ').title()}\n"
         "Cell labels show symptom reports / subgroup reports",
-        fontsize=13, fontweight="semibold", y=0.99,
+        fontsize=13,
+        fontweight="semibold",
+        y=0.99,
     )
     fig.subplots_adjust(left=0.06, right=0.9, bottom=0.15, top=0.92, wspace=0.22, hspace=0.65)
     colorbar_ax = fig.add_axes([0.925, 0.2, 0.018, 0.68])
-    fig.colorbar(images[0], cax=colorbar_ax, label=f"Reports with symptom (%)\nColor scale: 0-{color_max:.0f}%")
+    fig.colorbar(
+        images[0],
+        cax=colorbar_ax,
+        label=f"Reports with symptom (%)\nColor scale: 0-{color_max:.0f}%",
+    )
     _save_plot(fig, "12_symptom_percentage_by_group.png", tight=False)
     print(
         "Each cell shows distinct reports with symptom / all distinct reports in that group. UNKNOWN is retained. "

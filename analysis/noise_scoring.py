@@ -71,6 +71,10 @@ def score_symptom_profiles(
     result["rare_pattern_score"] = pattern_scores
     result["rarest_pattern_in_report"] = rarest_pattern
     result["rarest_pattern_sample_support"] = rarest_support
-    result["knn_review_top_1pct"] = result["knn_hamming_score"] >= result["knn_hamming_score"].quantile(0.99)
-    result["pattern_review_top_1pct"] = result["rare_pattern_score"] >= result["rare_pattern_score"].quantile(0.99)
+    result["knn_review_top_1pct"] = result["knn_hamming_score"] >= result[
+        "knn_hamming_score"
+    ].quantile(0.99)
+    result["pattern_review_top_1pct"] = result["rare_pattern_score"] >= result[
+        "rare_pattern_score"
+    ].quantile(0.99)
     return result.sort_values("knn_hamming_score", ascending=False).reset_index(drop=True)

@@ -99,11 +99,18 @@ def _symptom_group(count: int) -> str:
 
 
 def _uc8_rows(conn: Connection, start: date, end: date) -> list[dict]:
-    rows = conn.execute(
-        text(FEATURE_SQL.replace("select r.report_key,", "select r.report_key, r.recvdate,", 1).format(
-            where=" where r.recvdate between :start and :end")),
-        {"direct_outcome": DIRECT_OUTCOME, "start": start, "end": end},
-    ).mappings().all()
+    rows = (
+        conn.execute(
+            text(
+                FEATURE_SQL.replace(
+                    "select r.report_key,", "select r.report_key, r.recvdate,", 1
+                ).format(where=" where r.recvdate between :start and :end")
+            ),
+            {"direct_outcome": DIRECT_OUTCOME, "start": start, "end": end},
+        )
+        .mappings()
+        .all()
+    )
     out = []
     for r in rows:
         sex = (r["sex"] or "UNKNOWN").strip().upper()
@@ -127,9 +134,12 @@ def _score(version: str, rows: list[dict]) -> None:
     """Điểm mô hình = P(cờ nghiêm trọng | các trường) mà mô hình học từ tập train."""
     keys = ("age_group", "sex", "manufacturer", "dose", "onset_days", "symptom_count")
     for i in range(0, len(rows), 100_000):
-        chunk = rows[i:i + 100_000]
-        scores = _call("POST", "/predict/batch", json={
-            "version": version, "records": [{k: r[k] for k in keys} for r in chunk]}).json()["scores"]
+        chunk = rows[i : i + 100_000]
+        scores = _call(
+            "POST",
+            "/predict/batch",
+            json={"version": version, "records": [{k: r[k] for k in keys} for r in chunk]},
+        ).json()["scores"]
         for r, p in zip(chunk, scores, strict=True):
             r["score"] = float(p)
 
@@ -141,8 +151,11 @@ def _gap(rows: list[dict]) -> dict:
     expected = sum(r["score"] for r in rows)
     variance = sum(r["score"] * (1 - r["score"]) for r in rows)
     return {
-        "reports": n, "observed": observed, "expected": expected,
-        "observed_rate": observed / n if n else None, "expected_rate": expected / n if n else None,
+        "reports": n,
+        "observed": observed,
+        "expected": expected,
+        "observed_rate": observed / n if n else None,
+        "expected_rate": expected / n if n else None,
         "z": (observed - expected) / math.sqrt(variance) if variance > 0 else None,
     }
 
@@ -154,14 +167,25 @@ def _conditional(rows: list[dict], feature: str) -> dict:
     groups: dict[str, list[dict]] = defaultdict(list)
     for r in rows:
         groups[r[feature]].append(r)
-    cells = sorted(({"category": c, **_gap(g)} for c, g in groups.items()), key=lambda c: c["category"])
+    cells = sorted(
+        ({"category": c, **_gap(g)} for c, g in groups.items()), key=lambda c: c["category"]
+    )
     chi2 = sum(c["z"] ** 2 for c in cells if c["z"] is not None)
     df = sum(1 for c in cells if c["z"] is not None)
     n = len(rows)
-    effect = sum(c["reports"] * abs(c["observed_rate"] - c["expected_rate"]) for c in cells) / n * 100 if n else None
+    effect = (
+        sum(c["reports"] * abs(c["observed_rate"] - c["expected_rate"]) for c in cells) / n * 100
+        if n
+        else None
+    )
     p_value = float(chi2_dist.sf(chi2, df)) if df else None
-    return {"feature": feature, "effect": effect, "p_value": p_value, "level": _gap_level(effect, p_value),
-            "categories": cells}
+    return {
+        "feature": feature,
+        "effect": effect,
+        "p_value": p_value,
+        "level": _gap_level(effect, p_value),
+        "categories": cells,
+    }
 
 
 def _gap_level(effect: float | None, p_value: float | None) -> Status:
@@ -187,21 +211,34 @@ def uc8_drift(conn: Connection, start: date, end: date) -> dict:
     window = [r for r in rows if start <= r["recvdate"] <= end]
 
     overall = _gap(window)
-    overall_effect = abs(overall["observed_rate"] - overall["expected_rate"]) * 100 if window else None
+    overall_effect = (
+        abs(overall["observed_rate"] - overall["expected_rate"]) * 100 if window else None
+    )
     overall_p = float(2 * norm.sf(abs(overall["z"]))) if overall["z"] is not None else None
     conditional = [_conditional(window, name) for name in UC8_FEATURES] if window else []
 
     reasons = []
     if _gap_level(overall_effect, overall_p) == "retrain":
-        reasons.append(f"Tỷ lệ nghiêm trọng thực tế {overall['observed_rate']:.1%} so với mô hình kỳ vọng "
-                       f"{overall['expected_rate']:.1%}.")
-    worst = sorted((c for c in conditional if c["level"] == "retrain"), key=lambda c: -c["effect"])[:2]
-    reasons.extend(f"P(cờ | {c['feature']}) lệch {c['effect']:.1f} điểm % so với mô hình." for c in worst)
+        reasons.append(
+            f"Tỷ lệ nghiêm trọng thực tế {overall['observed_rate']:.1%} so với mô hình kỳ vọng "
+            f"{overall['expected_rate']:.1%}."
+        )
+    worst = sorted((c for c in conditional if c["level"] == "retrain"), key=lambda c: -c["effect"])[
+        :2
+    ]
+    reasons.extend(
+        f"P(cờ | {c['feature']}) lệch {c['effect']:.1f} điểm % so với mô hình." for c in worst
+    )
     levels = [c["level"] for c in conditional] + [_gap_level(overall_effect, overall_p)]
-    status: Status = "retrain" if reasons else "watch" if "watch" in levels else "ok" if window else "unknown"
+    status: Status = (
+        "retrain" if reasons else "watch" if "watch" in levels else "ok" if window else "unknown"
+    )
     if status == "watch":
-        reasons.extend(f"P(cờ | {c['feature']}) bắt đầu lệch ({c['effect']:.1f} điểm %)."
-                       for c in conditional if c["level"] == "watch")
+        reasons.extend(
+            f"P(cờ | {c['feature']}) bắt đầu lệch ({c['effect']:.1f} điểm %)."
+            for c in conditional
+            if c["level"] == "watch"
+        )
 
     timeline = []
     by_month: dict[str, list[dict]] = defaultdict(list)
@@ -211,13 +248,31 @@ def uc8_drift(conn: Connection, start: date, end: date) -> dict:
     for month in sorted(by_month):
         items = by_month[month]
         gap = _gap(items)
-        worst = max((_conditional(items, name) for name in UC8_FEATURES),
-                    key=lambda c: c["effect"] or 0)
-        timeline.append({"month": month, "reports": gap["reports"], "observed_rate": gap["observed_rate"],
-                         "expected_rate": gap["expected_rate"], "effect": worst["effect"],
-                         "feature": worst["feature"], "level": worst["level"],
-                         "psi": max((psi(profile.get(n, {}), shares(i[n] for i in items)) for n in UC8_FEATURES),
-                                    default=None) if profile else None})
+        worst = max(
+            (_conditional(items, name) for name in UC8_FEATURES), key=lambda c: c["effect"] or 0
+        )
+        timeline.append(
+            {
+                "month": month,
+                "reports": gap["reports"],
+                "observed_rate": gap["observed_rate"],
+                "expected_rate": gap["expected_rate"],
+                "effect": worst["effect"],
+                "feature": worst["feature"],
+                "level": worst["level"],
+                "psi": (
+                    max(
+                        (
+                            psi(profile.get(n, {}), shares(i[n] for i in items))
+                            for n in UC8_FEATURES
+                        ),
+                        default=None,
+                    )
+                    if profile
+                    else None
+                ),
+            }
+        )
 
     # Phân phối đầu vào (covariate shift): chỉ để tham khảo, không tạo cảnh báo.
     inputs, curves = [], []
@@ -225,28 +280,67 @@ def uc8_drift(conn: Connection, start: date, end: date) -> dict:
         for name in UC8_FEATURES:
             current = shares(r[name] for r in window)
             value = psi(profile.get(name, {}), current) if window else None
-            inputs.append({"feature": name, "psi": value, "level": level(value),
-                           "train": profile.get(name, {}), "current": current})
+            inputs.append(
+                {
+                    "feature": name,
+                    "psi": value,
+                    "level": level(value),
+                    "train": profile.get(name, {}),
+                    "current": current,
+                }
+            )
         train_rate = density["serious"] / max(density["reports"], 1)
         for name in ("onset_days", "symptom_count"):
             f = density["features"].get(name)
             if not f or f["kind"] != "kde":
                 continue
             grid = np.array(f["x"], dtype=float)
-            train = (train_rate * np.array(f["serious"]) + (1 - train_rate) * np.array(f["other"])).round(8)
+            train = (
+                train_rate * np.array(f["serious"]) + (1 - train_rate) * np.array(f["other"])
+            ).round(8)
             cap = 365 if name == "onset_days" else math.inf
-            values = np.array([r[name] for r in window if r[name] is not None and 0 <= r[name] <= cap], dtype=float)
-            curves.append({"feature": name, "x": f["x"], "train": train.tolist(), "current": _kde(values, grid)})
+            values = np.array(
+                [r[name] for r in window if r[name] is not None and 0 <= r[name] <= cap],
+                dtype=float,
+            )
+            curves.append(
+                {
+                    "feature": name,
+                    "x": f["x"],
+                    "train": train.tolist(),
+                    "current": _kde(values, grid),
+                }
+            )
 
     train_auc = ((meta.get("splits") or {}).get("test") or {}).get("roc_auc")
-    auc = _auc(np.array([r["score"] for r in window]), np.array([r["serious"] for r in window], dtype=bool)) \
-        if window else None
+    auc = (
+        _auc(
+            np.array([r["score"] for r in window]),
+            np.array([r["serious"] for r in window], dtype=bool),
+        )
+        if window
+        else None
+    )
     return {
-        "version": info.version, "trained": meta.get("window"), "label": (meta.get("label") or {}).get("definition"),
-        "start": start, "end": end, "available": True, "status": status, "reasons": reasons,
-        "reports": len(window), "observed_rate": overall["observed_rate"], "expected_rate": overall["expected_rate"],
-        "effect": overall_effect, "p_value": overall_p, "train_auc": train_auc, "current_auc": auc,
-        "conditional": conditional, "timeline": timeline, "features": inputs, "curves": curves,
+        "version": info.version,
+        "trained": meta.get("window"),
+        "label": (meta.get("label") or {}).get("definition"),
+        "start": start,
+        "end": end,
+        "available": True,
+        "status": status,
+        "reasons": reasons,
+        "reports": len(window),
+        "observed_rate": overall["observed_rate"],
+        "expected_rate": overall["expected_rate"],
+        "effect": overall_effect,
+        "p_value": overall_p,
+        "train_auc": train_auc,
+        "current_auc": auc,
+        "conditional": conditional,
+        "timeline": timeline,
+        "features": inputs,
+        "curves": curves,
     }
 
 
@@ -259,19 +353,29 @@ def _cluster_profile(conn: Connection, model: dict) -> dict:
     if saved:
         return saved
     keys = [row[0] for row in model["assignments"]]
-    counts = conn.execute(text("""
+    counts = conn.execute(
+        text(
+            """
         select symptom, count(distinct report_key) from analytics.mart_report_symptom
         where report_key = any(:keys) and symptom = any(:terms) group by symptom
-    """), {"keys": keys, "terms": model["feature_terms"]}).all()
+    """
+        ),
+        {"keys": keys, "terms": model["feature_terms"]},
+    ).all()
     n = max(len(keys), 1)
     labels = [row[1] for row in model["assignments"]]
-    return {"reports": len(keys), "term_share": {t: c / n for t, c in counts},
-            "insufficient_share": sum(1 for x in labels if x == -2) / n}
+    return {
+        "reports": len(keys),
+        "term_share": {t: c / n for t, c in counts},
+        "insufficient_share": sum(1 for x in labels if x == -2) / n,
+    }
 
 
 def _cluster_window(conn: Connection, terms: list[str], start: date, end: date) -> list[dict]:
     """Theo tháng: số báo cáo, số báo cáo thiếu thuật ngữ (< 2 thuật ngữ của mô hình) và số báo cáo có từng thuật ngữ."""
-    rows = conn.execute(text("""
+    rows = conn.execute(
+        text(
+            """
         with r as (
             select report_key, to_char(recvdate, 'YYYY-MM') as month from analytics.mart_report
             where recvdate between :start and :end
@@ -280,7 +384,10 @@ def _cluster_window(conn: Connection, terms: list[str], start: date, end: date) 
             from analytics.mart_report_symptom s join r using (report_key) group by s.report_key
         )
         select r.month, coalesce(t.hits, '{}') as hits from r left join t using (report_key)
-    """), {"start": start, "end": end, "terms": terms}).all()
+    """
+        ),
+        {"start": start, "end": end, "terms": terms},
+    ).all()
     by_month: dict[str, list[list[str]]] = defaultdict(list)
     for month, hits in rows:
         by_month[month].append(hits)
@@ -304,20 +411,35 @@ def clusters_drift(conn: Connection, start: date, end: date) -> dict:
     meta = model_store.meta("clusters", version)
     profile = _cluster_profile(conn, model)
     terms = model["feature_terms"]
-    window = [hits for month in _cluster_window(conn, terms, start, end) for hits in month["reports"]]
+    window = [
+        hits for month in _cluster_window(conn, terms, start, end) for hits in month["reports"]
+    ]
     current_share, insufficient = _term_stats(window)
     value = psi(_normalized(profile["term_share"]), _normalized(current_share)) if window else None
     train_insufficient = profile.get("insufficient_share")
     movers = sorted(
-        ({"term": t, "train": profile["term_share"].get(t, 0.0), "current": current_share.get(t, 0.0)}
-         for t in set(profile["term_share"]) | set(current_share)),
-        key=lambda r: abs(r["current"] - r["train"]), reverse=True,
+        (
+            {
+                "term": t,
+                "train": profile["term_share"].get(t, 0.0),
+                "current": current_share.get(t, 0.0),
+            }
+            for t in set(profile["term_share"]) | set(current_share)
+        ),
+        key=lambda r: abs(r["current"] - r["train"]),
+        reverse=True,
     )[:12]
     reasons = []
     if level(value) == "retrain":
         reasons.append(f"Phân phối thuật ngữ lệch nặng (PSI {value:.2f}).")
-    if window and train_insufficient is not None and insufficient - train_insufficient >= INSUFFICIENT_RISE:
-        reasons.append(f"Báo cáo thiếu thuật ngữ tăng từ {train_insufficient:.0%} lên {insufficient:.0%}.")
+    if (
+        window
+        and train_insufficient is not None
+        and insufficient - train_insufficient >= INSUFFICIENT_RISE
+    ):
+        reasons.append(
+            f"Báo cáo thiếu thuật ngữ tăng từ {train_insufficient:.0%} lên {insufficient:.0%}."
+        )
     status = "retrain" if reasons else level(value)
     if status == "watch":
         reasons.append(f"Phân phối thuật ngữ bắt đầu lệch (PSI {value:.2f}).")
@@ -328,13 +450,28 @@ def clusters_drift(conn: Connection, start: date, end: date) -> dict:
         train_norm = _normalized(profile["term_share"])
         for month in _cluster_window(conn, terms, *span):
             share, miss = _term_stats(month["reports"])
-            timeline.append({"month": month["month"], "reports": len(month["reports"]),
-                             "psi": psi(train_norm, _normalized(share)), "insufficient_share": miss})
+            timeline.append(
+                {
+                    "month": month["month"],
+                    "reports": len(month["reports"]),
+                    "psi": psi(train_norm, _normalized(share)),
+                    "insufficient_share": miss,
+                }
+            )
     return {
-        "version": version, "trained": meta.get("window") or {"start": model["sample"]["start"],
-                                                              "end": model["sample"]["end"]},
-        "start": start, "end": end, "available": True, "status": status, "reasons": reasons,
-        "reports": len(window), "train_reports": profile.get("reports"), "psi": value,
-        "train_insufficient_share": train_insufficient, "current_insufficient_share": insufficient if window else None,
-        "terms": movers, "timeline": timeline,
+        "version": version,
+        "trained": meta.get("window")
+        or {"start": model["sample"]["start"], "end": model["sample"]["end"]},
+        "start": start,
+        "end": end,
+        "available": True,
+        "status": status,
+        "reasons": reasons,
+        "reports": len(window),
+        "train_reports": profile.get("reports"),
+        "psi": value,
+        "train_insufficient_share": train_insufficient,
+        "current_insufficient_share": insufficient if window else None,
+        "terms": movers,
+        "timeline": timeline,
     }

@@ -69,3 +69,15 @@ grant update (title, note, status, revision, updated_at) on ops.surveillance_rev
 
 grant select, insert on ops.surveillance_signal_status to api_reader;
 grant update (status, updated_at) on ops.surveillance_signal_status to api_reader;
+
+-- ---------------------------------------------------------------- ops: theo dõi publish & UC8 (migration 016-018)
+grant usage on schema ops to etl_writer;
+grant select on ops.warehouse_publication, ops.warehouse_publication_report to api_reader;
+grant select, insert on ops.warehouse_publication, ops.warehouse_publication_report to etl_writer;
+grant select, insert on ops.uc8_retrain_request to api_reader;
+grant update (status, reviewed_by, reviewed_at, review_note) on ops.uc8_retrain_request to api_reader;
+grant select on ops.uc8_retrain_request, ops.uc8_release to etl_writer;
+grant select, insert on ops.uc8_release to api_reader;
+grant usage, select on sequence ops.uc8_release_release_id_seq to api_reader;
+grant select on ops.uc8_candidate to api_reader;
+grant select, insert on ops.uc8_candidate to etl_writer;

@@ -3,7 +3,9 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
-ClusterId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}-(?:[1-9][0-9]{0,4}|unassigned|insufficient)$")]
+ClusterId = Annotated[
+    str, StringConstraints(pattern=r"^[0-9a-f]{16}-(?:[1-9][0-9]{0,4}|unassigned|insufficient)$")
+]
 
 
 class ClusterPeriod(BaseModel):

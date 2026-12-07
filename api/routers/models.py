@@ -46,9 +46,13 @@ def _window(conn: Connection, start: date | None, end: date | None) -> tuple[dat
     return start or window[0], end or window[1]
 
 
-@router.get("", response_model=Envelope[dict[str, Any]], summary="Các phiên bản mô hình, bản đang công bố")
+@router.get(
+    "", response_model=Envelope[dict[str, Any]], summary="Các phiên bản mô hình, bản đang công bố"
+)
 def catalog(conn: Connection = Depends(get_conn)):
-    span = conn.execute(text("select min(recvdate), max(recvdate) from analytics.mart_report")).one()
+    span = conn.execute(
+        text("select min(recvdate), max(recvdate) from analytics.mart_report")
+    ).one()
     window = model_drift.default_window(conn)
     out: dict[str, Any] = {
         "data_min": span[0],
@@ -69,7 +73,9 @@ def catalog(conn: Connection = Depends(get_conn)):
     return envelope(out, "models/")
 
 
-@router.get("/jobs", response_model=Envelope[list[dict[str, Any]]], summary="Job train (mới nhất trước)")
+@router.get(
+    "/jobs", response_model=Envelope[list[dict[str, Any]]], summary="Job train (mới nhất trước)"
+)
 def jobs():
     return envelope(model_jobs.jobs()[:50], "models/jobs/")
 
@@ -81,7 +87,10 @@ def train(
     user: Annotated[CurrentUser, Depends(require_role("admin"))],
 ):
     """Xuất dữ liệu kho trong khoảng ngày rồi để worker train ứng viên mới. Không đổi bản đang công bố."""
-    return envelope(model_jobs.start(kind, body.start, body.end, body.sample_size, user.username), "models/jobs/")
+    return envelope(
+        model_jobs.start(kind, body.start, body.end, body.sample_size, user.username),
+        "models/jobs/",
+    )
 
 
 @router.post("/{kind}/publish", response_model=Envelope[dict[str, Any]])
@@ -113,11 +122,19 @@ def clusters_drift(
     return envelope(model_drift.clusters_drift(conn, start, end), "Phân cụm · drift")
 
 
-@router.get("/uc8/eda", response_model=Envelope[dict[str, Any]], summary="EDA tĩnh (tập train) của một phiên bản UC8")
+@router.get(
+    "/uc8/eda",
+    response_model=Envelope[dict[str, Any]],
+    summary="EDA tĩnh (tập train) của một phiên bản UC8",
+)
 def uc8_eda(version: Version):
     return envelope(_call("GET", "/model", params={"version": version}).json(), "UC8 · EDA tĩnh")
 
 
-@router.get("/clusters/eda", response_model=Envelope[dict[str, Any]], summary="EDA tĩnh (mẫu train) của một bản phân cụm")
+@router.get(
+    "/clusters/eda",
+    response_model=Envelope[dict[str, Any]],
+    summary="EDA tĩnh (mẫu train) của một bản phân cụm",
+)
 def clusters_eda(version: Version, conn: Connection = Depends(get_conn)):
     return envelope(summarize(conn, Filters(), None, version), "Phân cụm · EDA tĩnh")

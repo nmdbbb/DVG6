@@ -24,7 +24,9 @@ from ingestion.base import SourceMode
 from ingestion.sources.vaers import DEFAULT_MANIFEST
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/ingestion", tags=["ingestion"], dependencies=[Depends(require_role("admin"))])
+router = APIRouter(
+    prefix="/ingestion", tags=["ingestion"], dependencies=[Depends(require_role("admin"))]
+)
 
 CONNECTOR_LABELS = {
     "openfda": "Thành phần thuốc openFDA",
@@ -69,15 +71,22 @@ def options():
     ]
     snapshots.sort(key=lambda row: (row["year"], row["snapshot_as_of"] or ""), reverse=True)
     connectors = [{"name": name, "label": label} for name, label in CONNECTOR_LABELS.items()]
-    return envelope({"connectors": connectors, "vaers_snapshots": snapshots}, "ingestion registry and VAERS manifest")
+    return envelope(
+        {"connectors": connectors, "vaers_snapshots": snapshots},
+        "ingestion registry and VAERS manifest",
+    )
 
 
-def _run_ingestion(connector_name: str, mode: SourceMode, year: int | None, snapshot_as_of: date | None) -> None:
+def _run_ingestion(
+    connector_name: str, mode: SourceMode, year: int | None, snapshot_as_of: date | None
+) -> None:
     global _active_job
     try:
         cls = registry.SOURCES[connector_name]
         if connector_name.startswith("vaers_"):
-            connector = cls(year=year, snapshot_as_of=snapshot_as_of.isoformat() if snapshot_as_of else None)
+            connector = cls(
+                year=year, snapshot_as_of=snapshot_as_of.isoformat() if snapshot_as_of else None
+            )
         else:
             connector = cls()
         logger.info("Starting ingestion connector=%s mode=%s", connector_name, mode)
@@ -111,25 +120,46 @@ def start_ingestion(body: IngestionRequest, conn: Connection = Depends(get_conn)
             raise HTTPException(422, "Choose a VAERS dataset year before starting ingestion.")
         matching = [row for row in _datasets() if int(row["year"]) == year]
         if snapshot_as_of:
-            matching = [row for row in matching if row.get("snapshot_as_of") == snapshot_as_of.isoformat()]
+            matching = [
+                row for row in matching if row.get("snapshot_as_of") == snapshot_as_of.isoformat()
+            ]
         elif matching:
             dated = [row for row in matching if row.get("snapshot_as_of")]
-            matching = [max(dated, key=lambda row: row["snapshot_as_of"])] if dated else matching[:1]
+            matching = (
+                [max(dated, key=lambda row: row["snapshot_as_of"])] if dated else matching[:1]
+            )
         if len(matching) != 1:
             raise HTTPException(422, f"No unique VAERS snapshot registered for year {year}.")
-        snapshot_as_of = date.fromisoformat(matching[0]["snapshot_as_of"]) if matching[0].get("snapshot_as_of") else None
-        if body.mode == "live" and not (_manifest_path().parents[2] / matching[0]["path"]).is_file():
-            raise HTTPException(422, "The selected VAERS ZIP is not available in local landing storage.")
+        snapshot_as_of = (
+            date.fromisoformat(matching[0]["snapshot_as_of"])
+            if matching[0].get("snapshot_as_of")
+            else None
+        )
+        if (
+            body.mode == "live"
+            and not (_manifest_path().parents[2] / matching[0]["path"]).is_file()
+        ):
+            raise HTTPException(
+                422, "The selected VAERS ZIP is not available in local landing storage."
+            )
     elif year is not None or snapshot_as_of is not None:
-        raise HTTPException(422, "Year and snapshot metadata are accepted only for VAERS connectors.")
+        raise HTTPException(
+            422, "Year and snapshot metadata are accepted only for VAERS connectors."
+        )
 
     with _job_lock:
         if _active_job is not None and not _active_job.done():
-            raise HTTPException(409, "An ingestion job is already running. Wait for it to finish first.")
-        running = conn.execute(text("select count(*) from meta.ingestion_batch where status = 'running'")).scalar_one()
+            raise HTTPException(
+                409, "An ingestion job is already running. Wait for it to finish first."
+            )
+        running = conn.execute(
+            text("select count(*) from meta.ingestion_batch where status = 'running'")
+        ).scalar_one()
         if running:
             raise HTTPException(409, "The warehouse already has a running ingestion batch.")
-        _active_job = _executor.submit(_run_ingestion, body.connector, body.mode, year, snapshot_as_of)
+        _active_job = _executor.submit(
+            _run_ingestion, body.connector, body.mode, year, snapshot_as_of
+        )
 
     return envelope(
         {"accepted": True, "connector": body.connector, "mode": body.mode},

@@ -1,4 +1,5 @@
 """Compare UC8 holdouts before an explicit, audited release."""
+
 import hashlib
 from pathlib import Path
 
@@ -26,7 +27,12 @@ def same_holdout(current, candidate) -> bool:
 
     def cohort(artifact):
         days = artifact.arrays["day"]
-        active = (days >= np.datetime64(test["first_received"])) & (days <= np.datetime64(test["last_received"]))
+        active = (days >= np.datetime64(test["first_received"])) & (
+            days <= np.datetime64(test["last_received"])
+        )
         return artifact.keys[active], days[active], artifact.arrays["outcome_mask"][active]
 
-    return all(np.array_equal(left, right) for left, right in zip(cohort(current), cohort(candidate), strict=True))
+    return all(
+        np.array_equal(left, right)
+        for left, right in zip(cohort(current), cohort(candidate), strict=True)
+    )

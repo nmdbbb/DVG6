@@ -250,4 +250,3 @@ class UC8LiveSummary(BaseModel):
     confusion_matrix: UC8Confusion
     bins: list[UC8ScoreBin]
     levels: list[UC8ModelLevel]
-

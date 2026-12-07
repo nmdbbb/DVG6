@@ -36,7 +36,4 @@ create table ops.uc8_retrain_request (
 );
 create index uc8_request_owner on ops.uc8_retrain_request (requested_by, requested_at desc);
 
-grant select on ops.warehouse_publication, ops.warehouse_publication_report to api_reader;
-grant select, insert on ops.uc8_retrain_request to api_reader;
-grant update (status, reviewed_by, reviewed_at, review_note) on ops.uc8_retrain_request to api_reader;
-grant select, insert on ops.warehouse_publication, ops.warehouse_publication_report to etl_writer;
+-- Quyền cho api_reader và etl_writer nằm ở db/roles.sql.

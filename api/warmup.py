@@ -35,7 +35,8 @@ RETRY_SECONDS = 300
 def _each_dataset(warm, conn: Connection) -> int:
     """Làm nóng cho analytics trực tiếp (quản trị viên) và bản phát hành mới nhất (bác sĩ mặc định).
 
-    Khóa cache có phiên bản dữ liệu nên mỗi bên cần làm nóng riêng. Trả về số request của một bên."""
+    Khóa cache có phiên bản dữ liệu nên mỗi bên cần làm nóng riêng. Trả về số request của một bên.
+    """
     n = warm(conn)
     latest = dataset_release.resolve(engine, None)
     if latest is not None:

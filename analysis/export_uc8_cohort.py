@@ -1,4 +1,5 @@
 """Export one row per canonical VAERS report for the offline UC8 study."""
+
 import argparse
 import csv
 import json
@@ -86,13 +87,30 @@ def main():
     with engine.connect() as conn:
         conn.exec_driver_sql("set transaction isolation level repeatable read, read only")
         conn.exec_driver_sql("set local statement_timeout = '180s'")
-        batches = conn.execute(text("""
+        batches = (
+            conn.execute(
+                text(
+                    """
             select distinct r.batch_id, b.source_name, b.finished_at
             from analytics.mart_report r join meta.ingestion_batch b on b.batch_id = r.batch_id
             where r.recvdate between :start and :end
-        """), {"start": args.start, "end": args.end}).mappings().all()
-        print(json.dumps({"source_batches": [dict(row) for row in batches], "term_exclusion": DIRECT_OUTCOME},
-                         default=str), file=sys.stderr)
+        """
+                ),
+                {"start": args.start, "end": args.end},
+            )
+            .mappings()
+            .all()
+        )
+        print(
+            json.dumps(
+                {
+                    "source_batches": [dict(row) for row in batches],
+                    "term_exclusion": DIRECT_OUTCOME,
+                },
+                default=str,
+            ),
+            file=sys.stderr,
+        )
         write_cohort(conn, args.start, args.end, sys.stdout)
 
 

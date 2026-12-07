@@ -39,7 +39,9 @@ def make_key(endpoint: str, params: Any, as_of: datetime | None) -> str:
     d = asdict(params) if is_dataclass(params) else dict(params)
     clean = {k: _norm(v) for k, v in d.items() if v is not None}
     # Bác sĩ đọc bản chụp theo phiên bản phát hành: mỗi phiên bản một khóa riêng.
-    return json.dumps([endpoint, clean, _norm(as_of), current_version()], sort_keys=True, default=str)
+    return json.dumps(
+        [endpoint, clean, _norm(as_of), current_version()], sort_keys=True, default=str
+    )
 
 
 def _fresh(key: str, now: float) -> tuple[bool, Any]:

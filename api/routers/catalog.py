@@ -78,7 +78,11 @@ def tables(
             order by array_position(cast(:schemas as text[]), n.nspname::text), c.relname
             """
             ),
-            {"schemas": list(CATALOG_SCHEMAS), "schema": schema, "hidden": sorted(CI_FIXTURE_TABLES)},
+            {
+                "schemas": list(CATALOG_SCHEMAS),
+                "schema": schema,
+                "hidden": sorted(CI_FIXTURE_TABLES),
+            },
         )
         .mappings()
         .all()
@@ -153,26 +157,39 @@ def lineage(name: str):
     manifest_path = project_dir / "target" / "manifest.json"
     if not manifest_path.is_file():
         return envelope(
-            {"available": False, "reason": "Chưa có manifest dbt. Hãy chạy transform để tạo metadata lineage.", "upstream": [], "downstream": []},
+            {
+                "available": False,
+                "reason": "Chưa có manifest dbt. Hãy chạy transform để tạo metadata lineage.",
+                "upstream": [],
+                "downstream": [],
+            },
             "dbt target/manifest.json",
         )
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         return envelope(
-            {"available": False, "reason": f"Không đọc được manifest dbt: {exc}", "upstream": [], "downstream": []},
+            {
+                "available": False,
+                "reason": f"Không đọc được manifest dbt: {exc}",
+                "upstream": [],
+                "downstream": [],
+            },
             "dbt target/manifest.json",
         )
 
     nodes = {**manifest.get("nodes", {}), **manifest.get("sources", {})}
     selected_ids = {
-        node_id
-        for node_id, node in nodes.items()
-        if _manifest_relation(node) == (schema, table)
+        node_id for node_id, node in nodes.items() if _manifest_relation(node) == (schema, table)
     }
     if not selected_ids:
         return envelope(
-            {"available": False, "reason": "Không tìm thấy bảng này trong manifest dbt.", "upstream": [], "downstream": []},
+            {
+                "available": False,
+                "reason": "Không tìm thấy bảng này trong manifest dbt.",
+                "upstream": [],
+                "downstream": [],
+            },
             "dbt target/manifest.json",
         )
 
@@ -189,7 +206,9 @@ def lineage(name: str):
         if node.get("resource_type") in data_node_types
         if set(node.get("depends_on", {}).get("nodes", [])) & selected_ids
     }
-    upstream = [_lineage_node(node_id, nodes[node_id]) for node_id in sorted(parent_ids) if node_id in nodes]
+    upstream = [
+        _lineage_node(node_id, nodes[node_id]) for node_id in sorted(parent_ids) if node_id in nodes
+    ]
     downstream = [_lineage_node(node_id, nodes[node_id]) for node_id in sorted(downstream_ids)]
     metadata = manifest.get("metadata", {})
     return envelope(

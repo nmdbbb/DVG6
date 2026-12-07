@@ -145,9 +145,7 @@ def register_vaers_snapshots(
         if match:
             zip_rows.append((int(match.group(1)), rel_path, sha))
         else:
-            raise SystemExit(
-                f"Tên ZIP VAERS không theo mẫu YYYYVAERSData.zip: {rel_path}"
-            )
+            raise SystemExit(f"Tên ZIP VAERS không theo mẫu YYYYVAERSData.zip: {rel_path}")
 
     if not zip_rows:
         return []
@@ -250,13 +248,17 @@ def register_cmd(
     if source == "vaers":
         registered = {(row["path"], row["sha256"]) for row in parse_rows(LANDING_DOC)}
         src_dir = LANDING_DIR / source
-        new_files = [
-            path
-            for path in src_dir.rglob("*")
-            if path.is_file()
-            and path.name not in IGNORED_NAMES
-            and (_rel(path, REPO_ROOT), sha256_of(path)) not in registered
-        ] if src_dir.is_dir() else []
+        new_files = (
+            [
+                path
+                for path in src_dir.rglob("*")
+                if path.is_file()
+                and path.name not in IGNORED_NAMES
+                and (_rel(path, REPO_ROOT), sha256_of(path)) not in registered
+            ]
+            if src_dir.is_dir()
+            else []
+        )
         for path in new_files:
             if not re.fullmatch(r"\d{4}VAERSData\.zip", path.name, re.IGNORECASE):
                 raise SystemExit(f"Tên ZIP VAERS không theo mẫu YYYYVAERSData.zip: {path.name}")
