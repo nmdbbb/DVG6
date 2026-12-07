@@ -183,7 +183,7 @@ export function Overview() {
                 ...axisStyle(t),
                 axisLabel: { color: t.muted, fontSize: 10, rotate: 35 },
               },
-              yAxis: { type: 'value', min: 0, max: 1, interval: 1, axisLabel: { formatter: (v: number) => v === 1 ? 'Lần nạp' : '' }, ...axisStyle(t) },
+              yAxis: { type: 'value', min: 0, max: 1, interval: 1, ...axisStyle(t), axisLabel: { ...axisStyle(t).axisLabel, formatter: (v: number) => v === 1 ? 'Lần nạp' : '' } },
               series: [{
                 name: 'Trạng thái lần nạp',
                 type: 'bar',
@@ -218,7 +218,7 @@ export function Overview() {
                 ...axisStyle(t),
                 axisLabel: { color: t.muted, fontSize: 10, rotate: 35 },
               },
-              yAxis: { type: 'value', min: 0, max: 100, axisLabel: { formatter: '{value}%' }, ...axisStyle(t) },
+              yAxis: { type: 'value', min: 0, max: 100, ...axisStyle(t), axisLabel: { ...axisStyle(t).axisLabel, formatter: '{value}%' } },
               series: [{
                 name: 'Kiểm tra đạt',
                 type: 'line',

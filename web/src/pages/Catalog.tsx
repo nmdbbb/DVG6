@@ -126,11 +126,13 @@ export function Catalog() {
   }
 
   function openLineageNode(node: LineageNode) {
-    if (!node.schema_name || !node.table_name) return;
+    const schema = node.schema_name;
+    const table = node.table_name;
+    if (!schema || !table) return;
     setParams((previous) => {
       const next = new URLSearchParams(previous);
-      next.set('table', `${node.schema_name}.${node.table_name}`);
-      if (SCHEMAS.includes(node.schema_name)) next.set('schema', node.schema_name);
+      next.set('table', `${schema}.${table}`);
+      if (SCHEMAS.includes(schema)) next.set('schema', schema);
       else next.delete('schema');
       return next;
     }, { replace: true });

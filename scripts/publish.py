@@ -237,6 +237,42 @@ def _strip_newer_than_target(dump: Path, target_version: int) -> int:
     return len(lines) - len(kept)
 
 
+# View đọc (trực tiếp hoặc qua view khác) từ schema không publish (raw, staging) hoặc từ bảng bị
+# loại thì không dựng lại được trên kho chung. pg_dump vẫn xuất định nghĩa của chúng và psql dừng
+# ở "relation raw.... does not exist", nên phải loại khỏi dump. Chúng chỉ dùng được ở local.
+_LOCAL_ONLY_VIEWS = """
+with recursive deps as (
+    select distinct r.ev_class as view_oid, d.refobjid as ref_oid
+    from pg_rewrite r
+    join pg_depend d on d.classid = 'pg_rewrite'::regclass and d.objid = r.oid
+    where d.refclassid = 'pg_class'::regclass and d.refobjid <> r.ev_class
+),
+unpublished(oid) as (
+    select c.oid
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where (n.nspname <> all(%(schemas)s)
+           and n.nspname not in ('pg_catalog', 'information_schema'))
+       or n.nspname || '.' || c.relname = any(%(excluded)s)
+    union
+    select d.view_oid from deps d join unpublished u on u.oid = d.ref_oid
+)
+select n.nspname || '.' || c.relname
+from unpublished u
+join pg_class c on c.oid = u.oid
+join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = any(%(schemas)s) and c.relkind in ('v', 'm')
+order by 1
+"""
+
+
+def local_only_views(dsn: str, schemas: list[str]) -> list[str]:
+    with psycopg.connect(dsn) as conn:
+        rows = conn.execute(
+            _LOCAL_ONLY_VIEWS, {"schemas": schemas, "excluded": list(EXCLUDE_TABLES)}
+        ).fetchall()
+    return [r[0] for r in rows]
+
+
 def _counts(dsn: str) -> dict[str, int]:
     """Số dòng từng bảng trong ba schema, để so hai bên sau khi publish."""
     out: dict[str, int] = {}
@@ -338,6 +374,10 @@ def main(
             typer.echo(f"Bản chụp cho bác sĩ: {snapshot}")
     releases = _release_schemas(source)
     schema_args += [f"--schema={s}" for s in releases]
+    local_views = local_only_views(source, [*SCHEMAS, *releases])
+    excludes += [f"--exclude-table={v}" for v in local_views]
+    if local_views:
+        typer.echo(f"Chỉ ở local (view đọc raw/staging): {', '.join(local_views)}")
 
     before = _counts(source)
     typer.echo(f"Local có {len(before)} bảng, {sum(before.values()):,} dòng.")
