@@ -1,40 +1,27 @@
--- Chuyển đổi (unpivot) 5 nhóm cột SYMPTOM1..SYMPTOM5 về dạng dòng đơn.
--- Loại bỏ các vị trí triệu chứng trống; việc khử trùng lặp triệu chứng trên cùng một ca sẽ thực hiện ở tầng core.
+-- Unpivot symptom slots while preserving source row hash and batch lineage.
 
-with raw_symptoms as (
-
-    select r.*
-    from {{ source('raw', 'vaers_symptoms') }} as r
-    inner join {{ source('meta', 'ingestion_batch') }} as b
-        on r._batch_id = b.batch_id
-    where b.status = 'success'
-
-),
-
-unpivoted as (
-
-    select
-        nullif(trim(r."VAERS_ID"), '') as vaers_id,
-        u.symptom_slot,
-        nullif(trim(u.symptom_name), '') as symptom_name,
-        nullif(trim(u.symptom_version), '')::numeric as symptom_version,
-        nullif(trim(r."ORDER"), '')::integer as symptom_order,
-        r._batch_id as batch_id,
-        r._ingested_at as ingested_at,
-        r._row_hash as raw_row_hash,
-        md5(r._row_hash || ':' || u.symptom_slot::text) as symptom_row_id
-    from raw_symptoms as r
-    cross join lateral (
-        values
-            (1, r."SYMPTOM1", r."SYMPTOMVERSION1"),
-            (2, r."SYMPTOM2", r."SYMPTOMVERSION2"),
-            (3, r."SYMPTOM3", r."SYMPTOMVERSION3"),
-            (4, r."SYMPTOM4", r."SYMPTOMVERSION4"),
-            (5, r."SYMPTOM5", r."SYMPTOMVERSION5")
-    ) as u(symptom_slot, symptom_name, symptom_version)
-    where nullif(trim(u.symptom_name), '') is not null
-
-)
-
-select *
-from unpivoted
+select
+    r.vaers_id,
+    u.symptom_slot,
+    u.symptom_name,
+    u.symptom_version,
+    r.symptom_order,
+    r.batch_id,
+    r.dataset_year,
+    r.snapshot_as_of,
+    r.snapshot_id,
+    r.dataset_sha256,
+    r.ingested_at,
+    r.last_seen_at,
+    r.row_hash as raw_row_hash,
+    md5(r.row_hash || ':' || u.symptom_slot::text) as symptom_row_id
+from {{ ref('stg_vaers__symptom_rows') }} as r
+cross join lateral (
+    values
+        (1, r.symptom1, r.symptom_version1),
+        (2, r.symptom2, r.symptom_version2),
+        (3, r.symptom3, r.symptom_version3),
+        (4, r.symptom4, r.symptom_version4),
+        (5, r.symptom5, r.symptom_version5)
+) as u(symptom_slot, symptom_name, symptom_version)
+where u.symptom_name is not null

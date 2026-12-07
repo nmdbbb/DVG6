@@ -1,33 +1,16 @@
 version: 2
 
 models:
-  - name: stg_source_demo__records
+  - name: stg_vaers__complete_snapshot_batches
     description: >
-      Bản ghi source_demo đã ép kiểu và chuẩn hóa, chỉ gồm lô nạp success.
-      Grain: một dòng cho mỗi bản ghi raw (mỗi _row_hash).
-    columns:
-      - name: record_id
-        description: Mã sự kiện; NULL nếu nguồn để rỗng.
-      - name: entity_id
-        description: Mã thực thể, đã cắt khoảng trắng và viết hoa (khóa tự nhiên của dim_entity).
-      - name: entity_name
-        description: Tên thực thể như nguồn ghi, đã cắt khoảng trắng.
-      - name: category
-        description: Nhóm thực thể, viết hoa.
-      - name: event_date
-        description: Ngày sự kiện.
-      - name: measure_value
-        description: Độ đo, numeric(14,4); NULL nếu nguồn để rỗng.
-      - name: batch_id
-        description: Lô nạp sinh ra dòng (meta.ingestion_batch).
-      - name: ingested_at
-        description: Thời điểm dòng được ghi vào raw.
-      - name: row_hash
-        description: md5 bản ghi gốc.
-        data_tests:
-          - unique
-          - not_null
-  
+      Các batch của snapshot VAERS chỉ được coi là hoàn chỉnh khi cả ba connector
+      (DATA, SYMPTOMS, VAX) nạp thành công cùng snapshot_id, ngày và checksum.
+      Batch chạy với limit để thử nghiệm không được đưa vào đây.
+  - name: stg_vaers__active_snapshot_batches
+    description: Ba batch của snapshot hoàn chỉnh mới nhất cho mỗi năm VAERS.
+      Staging VAERS và các model core chỉ đọc các batch này, vì vậy dòng bị gỡ
+      khỏi snapshot mới nhất sẽ không còn xuất hiện trong warehouse hiện hành.
+
   - name: stg_vaers__data
     description: >
       Bản ghi VAERSDATA thuộc lô nạp success, đã đổi tên cột snake_case, cắt khoảng trắng và ép kiểu ngày/số.
@@ -109,8 +92,18 @@ models:
         description: Thứ tự bản ghi từ cột ORDER của nguồn.
       - name: batch_id
         description: Lô nạp sinh ra dòng (meta.ingestion_batch).
+      - name: dataset_year
+        description: Năm VAERS mà snapshot bao phủ.
+      - name: snapshot_as_of
+        description: Ngày dữ liệu của snapshot theo metadata landing.
+      - name: snapshot_id
+        description: Mã ổn định nhận diện snapshot đã đăng ký.
+      - name: dataset_sha256
+        description: SHA-256 của ZIP nguồn đã được kiểm tra trước khi ingest.
       - name: ingested_at
         description: Thời điểm ghi vào raw.
+      - name: last_seen_at
+        description: Thời điểm gần nhất hash được ghi nhận trong một batch success.
       - name: row_hash
         description: md5 bản ghi gốc.
         data_tests:
@@ -144,13 +137,47 @@ models:
         description: Thứ tự bản ghi từ cột ORDER của nguồn.
       - name: batch_id
         description: Lô nạp sinh ra dòng.
+      - name: dataset_year
+        description: Năm VAERS mà snapshot bao phủ.
+      - name: snapshot_as_of
+        description: Ngày dữ liệu của snapshot theo metadata landing.
+      - name: snapshot_id
+        description: Mã ổn định nhận diện snapshot đã đăng ký.
+      - name: dataset_sha256
+        description: SHA-256 của ZIP nguồn.
       - name: ingested_at
         description: Thời điểm ghi vào raw.
+      - name: last_seen_at
+        description: Thời điểm gần nhất hash được ghi nhận trong một batch success.
       - name: row_hash
         description: md5 bản ghi gốc.
         data_tests:
           - unique
           - not_null
+
+  - name: stg_vaers__symptom_rows
+    description: >
+      VAERSSYMPTOMS đã chuẩn hóa khoảng trắng ở grain một raw row, vẫn giữ cả row không có symptom.
+      Chỉ nhận hash được quan sát trong batch success; gồm thời điểm quan sát gần nhất để chọn phiên bản hiện hành.
+    columns:
+      - name: vaers_id
+        description: Mã báo cáo VAERS.
+      - name: batch_id
+        description: Batch đầu tiên chèn raw row.
+      - name: dataset_year
+        description: Năm VAERS mà snapshot bao phủ.
+      - name: snapshot_as_of
+        description: Ngày dữ liệu của snapshot theo metadata landing.
+      - name: snapshot_id
+        description: Mã ổn định nhận diện snapshot đã đăng ký.
+      - name: dataset_sha256
+        description: SHA-256 của ZIP nguồn.
+      - name: ingested_at
+        description: Thời điểm raw row được chèn đầu tiên.
+      - name: last_seen_at
+        description: Thời điểm gần nhất hash được ghi nhận trong batch success.
+      - name: row_hash
+        description: Hash phiên bản raw row.
 
   - name: stg_vaers__symptoms
     description: >
@@ -180,6 +207,8 @@ models:
         description: Lô nạp sinh ra dòng.
       - name: ingested_at
         description: Thời điểm ghi vào raw.
+      - name: last_seen_at
+        description: Thời điểm gần nhất hash được ghi nhận trong một batch success.
       - name: raw_row_hash
         description: md5 của dòng raw.vaers_symptoms gốc trước khi unpivot.
 
@@ -200,4 +229,4 @@ models:
       - name: ingested_at
         description: Thời điểm ghi vào raw.
       - name: row_hash
-        description: md5 bản ghi nhãn thuốc gốc.  
+        description: md5 bản ghi nhãn thuốc gốc.

@@ -1,22 +1,392 @@
 version: 2
 
 models:
-  - name: v_measure_by_category_month
+  - name: mart_report
     description: >
-      Độ đo tổng hợp theo tháng và nhóm thực thể. Grain: một dòng cho mỗi (month, category).
+      Một dòng cho mỗi báo cáo VAERS đã khử trùng lặp (core.fct_report), kèm nhóm tuổi, giới tính, tháng nhận
+      và cờ kết cục. Là nền cho các bộ lọc trang Khám phá. Đây là số báo cáo, không phải tỷ lệ mắc.
     columns:
-      - name: month
-        description: Ngày đầu tháng.
-      - name: category
-        description: Nhóm thực thể; UNKNOWN khi sự kiện không map được thực thể.
-      - name: n_records
-        description: Số sự kiện.
-      - name: n_measured
-        description: Số sự kiện có độ đo (khác NULL).
-      - name: total_measure
-        description: Tổng độ đo.
-      - name: avg_measure
-        description: Trung bình độ đo trên các sự kiện có giá trị.
+      - name: report_key
+        description: Khóa báo cáo (VAERS_ID); khóa grain.
+        data_tests: [unique, not_null]
+      - name: recvdate
+        description: Ngày VAERS nhận báo cáo (core.fct_report.recvdate); khác thời điểm ta nạp dữ liệu.
+      - name: recv_month
+        description: Ngày đầu tháng của recvdate.
+      - name: report_year
+        description: Năm của recvdate.
+      - name: age_group
+        description: Nhóm tuổi (5-11 đến 66+); UNKNOWN khi không rõ.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["5-11", "12-15", "16-18", "19-30", "31-50", "51-65", "66+", "UNKNOWN"]
+      - name: sex
+        description: F, M hoặc 'UNKNOWN / UNSPECIFIED'.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["F", "M", "UNKNOWN / UNSPECIFIED"]
+      - name: age_yrs
+        description: Tuổi theo năm đã làm sạch (0-120); NULL khi không hợp lệ.
+      - name: numdays
+        description: Số ngày từ tiêm đến khởi phát; NULL khi thiếu ngày hoặc khởi phát trước ngày tiêm.
+      - name: hospital
+        description: Có nhập viện.
+      - name: er_visit
+        description: Có đi cấp cứu.
+      - name: life_threatening
+        description: Có đe dọa tính mạng.
+      - name: disabled
+        description: Có khuyết tật.
+      - name: died
+        description: Có tử vong.
+      - name: batch_id
+        description: Batch nạp của báo cáo (lineage dừng ở mức báo cáo).
+
+  - name: mart_report_symptom
+    description: >
+      Cầu nối báo cáo - triệu chứng (không gồm triệu chứng không map được). Đếm báo cáo bằng
+      count(distinct report_key), không đếm dòng.
+    columns:
+      - name: report_key
+        description: Khóa báo cáo.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mart_report')
+                field: report_key
+      - name: symptom_key
+        description: Khóa triệu chứng (khác -1).
+      - name: symptom
+        description: Tên triệu chứng đã chuẩn hóa.
+        data_tests: [not_null]
+      - name: recvdate
+        description: Sao từ mart_report.recvdate để lọc không cần join.
+      - name: recv_month
+        description: Sao từ mart_report.recv_month.
+      - name: age_group
+        description: Sao từ mart_report.age_group.
+      - name: sex
+        description: Sao từ mart_report.sex.
+      - name: numdays
+        description: Sao từ mart_report.numdays (NULL khi khởi phát không hợp lệ).
+      - name: hospital
+        description: Sao từ mart_report.hospital.
+      - name: er_visit
+        description: Sao từ mart_report.er_visit.
+      - name: life_threatening
+        description: Sao từ mart_report.life_threatening.
+      - name: disabled
+        description: Sao từ mart_report.disabled.
+      - name: died
+        description: Sao từ mart_report.died.
+
+  - name: mart_symptom_frequency
+    description: >
+      Đường nhanh của A1 (không bộ lọc): top 50 triệu chứng x nhà sản xuất, mẫu số là số báo cáo của hãng.
+      Số báo cáo, không phải tỷ lệ mắc.
+    columns:
+      - name: symptom
+        description: Tên triệu chứng.
+      - name: symptom_rank
+        description: Thứ hạng theo số báo cáo (1 = nhiều nhất).
+        data_tests: [not_null]
+      - name: manufacturer
+        description: PFIZER-BIONTECH, MODERNA hoặc JANSSEN.
+      - name: n_reports
+        description: Số báo cáo có triệu chứng, trong hãng đó.
+      - name: denominator
+        description: Số báo cáo khác nhau của hãng.
+      - name: pct
+        description: 100 * n_reports / denominator, làm tròn 3 chữ số.
+
+  - name: mart_symptom_outcome
+    description: >
+      Đường nhanh của A10 (không bộ lọc): top 50 triệu chứng x cờ kết cục, mẫu số là số báo cáo có triệu chứng.
+      Số báo cáo, không phải bằng chứng nhân quả.
+    columns:
+      - name: symptom
+        description: Tên triệu chứng.
+      - name: symptom_rank
+        description: Thứ hạng theo số báo cáo (1 = nhiều nhất).
+      - name: outcome
+        description: Cờ kết cục.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [hospitalized, er_visit, life_threatening, disability, death]
+      - name: n_reports
+        description: Số báo cáo có triệu chứng và cờ kết cục.
+      - name: denominator
+        description: Số báo cáo có triệu chứng.
+      - name: pct
+        description: 100 * n_reports / denominator.
+
+  - name: mart_symptom_onset
+    description: >
+      Đường nhanh của A9 (không bộ lọc): top 20 triệu chứng với tứ phân vị số ngày từ tiêm đến khởi phát. Chỉ tính báo
+      cáo có ngày tiêm và khởi phát hợp lệ; khởi phát tính ở mức báo cáo, không có ngày riêng cho từng triệu chứng.
+    columns:
+      - name: symptom
+        description: Tên triệu chứng.
+      - name: symptom_rank
+        description: Thứ hạng theo số báo cáo có ngày hợp lệ (1 = nhiều nhất).
+        data_tests: [not_null]
+      - name: report_count
+        description: Số báo cáo có triệu chứng và ngày tiêm/khởi phát hợp lệ.
+      - name: min_days
+        description: Số ngày nhỏ nhất.
+      - name: q1_days
+        description: Tứ phân vị thứ nhất (percentile_cont 0,25).
+      - name: median_days
+        description: Trung vị.
+      - name: q3_days
+        description: Tứ phân vị thứ ba.
+      - name: max_days
+        description: Số ngày lớn nhất.
+      - name: lower_whisker
+        description: Giá trị nhỏ nhất không thấp hơn Q1 - 1,5 IQR.
+      - name: upper_whisker
+        description: Giá trị lớn nhất không cao hơn Q3 + 1,5 IQR.
+      - name: reports_0_1_day
+        description: Số báo cáo khởi phát 0-1 ngày sau tiêm.
+      - name: reports_2_7_days
+        description: Số báo cáo khởi phát 2-7 ngày.
+      - name: reports_8_30_days
+        description: Số báo cáo khởi phát 8-30 ngày.
+      - name: reports_over_30_days
+        description: Số báo cáo khởi phát hơn 30 ngày.
+
+  - name: mart_symptom_by_group
+    description: >
+      Đường nhanh của A12 (không bộ lọc): top 20 triệu chứng theo mọi cặp chiều (dim_x khác dim_y).
+      Một báo cáo nhiều vắc xin thuộc nhiều nhóm; đây là số báo cáo của nhóm, không phải tỷ lệ mắc.
+    columns:
+      - name: dim_x
+        description: Chiều trục x (product, manufacturer, dose_series, age_group, sex, report_year).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [product, manufacturer, dose_series, age_group, sex, report_year]
+      - name: dim_y
+        description: Chiều trục y.
+      - name: group_x
+        description: Giá trị nhóm trên trục x (UNKNOWN được giữ).
+      - name: group_y
+        description: Giá trị nhóm trên trục y.
+      - name: symptom
+        description: Tên triệu chứng.
+      - name: symptom_rank
+        description: Thứ hạng theo số báo cáo (1 = nhiều nhất).
+      - name: group_reports
+        description: Số báo cáo khác nhau của nhóm (mẫu số).
+      - name: symptom_reports
+        description: Số báo cáo của nhóm có triệu chứng.
+      - name: pct
+        description: 100 * symptom_reports / group_reports.
+
+  - name: mart_report_vaccine
+    description: >
+      Cầu nối báo cáo - vắc xin. Một báo cáo có thể thuộc nhiều nhà sản xuất/sản phẩm/mũi; luôn đếm
+      count(distinct report_key).
+    columns:
+      - name: report_key
+        description: Khóa báo cáo.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mart_report')
+                field: report_key
+      - name: manufacturer
+        description: PFIZER-BIONTECH, MODERNA, JANSSEN, OTHER hoặc UNKNOWN.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["PFIZER-BIONTECH", "MODERNA", "JANSSEN", "OTHER", "UNKNOWN"]
+      - name: product
+        description: Tên sản phẩm vắc xin; UNKNOWN khi thiếu.
+      - name: dose_series
+        description: Mũi thứ mấy; UNKNOWN khi thiếu.
+
+  - name: mart_symptom_pairs
+    description: >
+      Các cặp trong top 30 triệu chứng (theo số báo cáo): số báo cáo cùng nêu, support, P(B|A), P(A|B), lift.
+      Là đồng xuất hiện trong báo cáo, không phải quan hệ nhân quả. Không phụ thuộc bộ lọc.
+    columns:
+      - name: symptom_a
+        description: Triệu chứng hạng cao hơn (rank_a < rank_b).
+      - name: symptom_b
+        description: Triệu chứng hạng thấp hơn.
+      - name: rank_a
+        description: Thứ hạng của symptom_a (1 = nhiều báo cáo nhất).
+      - name: rank_b
+        description: Thứ hạng của symptom_b.
+      - name: co_reports
+        description: Số báo cáo có cả hai triệu chứng.
+      - name: reports_with_a
+        description: Số báo cáo có symptom_a.
+      - name: reports_with_b
+        description: Số báo cáo có symptom_b.
+      - name: total_reports
+        description: Tổng số báo cáo (mẫu số của support và lift).
+      - name: support
+        description: co_reports / total_reports.
+      - name: p_b_given_a
+        description: co_reports / reports_with_a.
+      - name: p_a_given_b
+        description: co_reports / reports_with_b.
+      - name: lift
+        description: support / (support_a * support_b); lớn hơn 1 là cùng xuất hiện nhiều hơn kỳ vọng.
+
+  - name: mart_dimension_value
+    description: Giá trị của từng dimension cho dropdown bộ lọc, kèm số báo cáo.
+    columns:
+      - name: dimension
+        description: manufacturer, product, age_group, sex, symptom, report_year hoặc outcome.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [manufacturer, product, age_group, sex, symptom, report_year, outcome]
+      - name: value
+        description: Giá trị lọc (gửi nguyên văn vào tham số API).
+        data_tests: [not_null]
+      - name: label
+        description: Nhãn hiển thị.
+      - name: n_reports
+        description: Số báo cáo khác nhau có giá trị này.
+      - name: sort_order
+        description: Thứ tự hiển thị cố định (0 = sắp theo số báo cáo).
+
+  - name: mart_report_duplicate
+    description: >
+      Một dòng cho mỗi báo cáo hợp lệ bị loại vì trùng lặp (core.report_duplicate_map, rule_version = 1) kèm báo cáo
+      được giữ lại. Số báo cáo hợp lệ trước khử trùng lặp = mart_report + mart_report_duplicate. Dùng cho trang vận hành
+      để giải thích chênh lệch số báo cáo giữa hai kỳ; không phải dữ liệu xấu.
+    columns:
+      - name: report_key
+        description: Khóa báo cáo (VAERS_ID) bị loại do trùng lặp; khóa grain.
+        data_tests: [unique, not_null]
+      - name: kept_report_key
+        description: Khóa báo cáo được giữ lại (VAERS_ID nhỏ nhất trong nhóm trùng).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mart_report')
+                field: report_key
+      - name: recvdate
+        description: Ngày VAERS nhận báo cáo bị loại (khác thời điểm ta nạp dữ liệu).
+      - name: batch_id
+        description: Lô nạp (meta.ingestion_batch.batch_id) cung cấp bản ghi gốc của báo cáo bị loại.
+      - name: rule_version
+        description: Phiên bản quy tắc khử trùng lặp.
+  - name: v_vaers_source_row_lineage
+    description: >
+      View read-only về phiên bản dòng VAERS đã được xác nhận trong batch thành công.
+      Mỗi dòng là một hash nguồn của report, symptom row hoặc vaccine row; payload gốc không được xuất ra.
+    columns:
+      - name: source_table
+        description: Bảng raw chứa dòng nguồn.
+      - name: source_name
+        description: Connector đã đọc dòng nguồn.
+      - name: dataset_year
+        description: Năm snapshot VAERS ghi trong params của batch; NULL với batch lịch sử chưa lưu năm.
+      - name: vaers_id
+        description: Mã report nguồn, có thể NULL nếu nguồn thiếu mã.
+      - name: source_record_key
+        description: Khóa ghép report; riêng vaccine dùng ORDER như khóa ứng viên hoặc row hash nếu thiếu.
+      - name: identity_method
+        description: Cách tạo khóa dòng; VAERS_ID, VAERS_ID_AND_ORDER_CANDIDATE hoặc ROW_HASH.
+      - name: version_number
+        description: Thứ tự hash khác nhau được quan sát cho khóa dòng trong phạm vi connector/năm.
+      - name: change_type
+        description: NEW cho hash đầu tiên, UPDATED cho hash tiếp theo theo khóa dòng.
+      - name: change_reason
+        description: FIRST_SUCCESSFUL_OBSERVATION hoặc SOURCE_ROW_HASH_CHANGED.
+      - name: source_row_hash
+        description: Hash đầy đủ của dòng raw nguồn.
+      - name: previous_source_row_hash
+        description: Hash phiên bản trước, NULL nếu đây là phiên bản đầu tiên.
+      - name: changed_fields
+        description: Danh sách tên cột khác với payload của phiên bản trước; không chứa giá trị nhạy cảm.
+      - name: raw_first_batch_id
+        description: Batch đầu tiên chèn hash vào raw, có thể là batch thất bại.
+      - name: raw_ingested_at
+        description: Thời điểm hash được chèn lần đầu vào raw.
+      - name: first_seen_batch_id
+        description: Batch thành công đầu tiên ghi nhận hash này.
+      - name: first_seen_at
+        description: Thời điểm hoàn tất batch thành công đầu tiên ghi nhận hash.
+      - name: last_seen_batch_id
+        description: Batch thành công gần nhất ghi nhận hash này.
+      - name: last_seen_at
+        description: Thời điểm batch thành công gần nhất ghi nhận hash.
+      - name: last_seen_source_mode
+        description: Chế độ live/mock của lần ghi nhận thành công gần nhất.
+      - name: last_seen_dataset_sha256
+        description: SHA-256 snapshot VAERS của batch gần nhất nếu có metadata.
+      - name: first_snapshot_as_of
+        description: Ngày snapshot đầu tiên có chứa phiên bản dòng này.
+      - name: last_snapshot_as_of
+        description: Ngày snapshot gần nhất có chứa phiên bản dòng này.
+      - name: first_snapshot_id
+        description: Mã snapshot đầu tiên có chứa phiên bản dòng này.
+      - name: last_snapshot_id
+        description: Mã snapshot gần nhất có chứa phiên bản dòng này.
+      - name: successful_batch_count
+        description: Số batch thành công trong phạm vi năm ghi nhận cùng hash.
+
+  - name: v_vaers_snapshot_changes
+    description: >
+      So sánh hai snapshot ZIP VAERS thành công gần nhất theo connector/năm.
+      Chỉ có dữ liệu cho snapshot có year và SHA-256 trong batch params.
+    columns:
+      - name: source_name
+        description: Connector nguồn của hai snapshot được so sánh.
+      - name: source_table
+        description: Bảng raw chứa dòng nguồn thay đổi.
+      - name: dataset_year
+        description: Năm VAERS mà hai snapshot bao phủ.
+      - name: previous_dataset_sha256
+        description: SHA-256 ZIP của snapshot trước.
+      - name: current_dataset_sha256
+        description: SHA-256 ZIP của snapshot hiện tại.
+      - name: previous_snapshot_id
+        description: Mã snapshot trước trong cặp được so sánh.
+      - name: current_snapshot_id
+        description: Mã snapshot mới hơn trong cặp được so sánh.
+      - name: previous_snapshot_as_of
+        description: Ngày dữ liệu của snapshot trước.
+      - name: current_snapshot_as_of
+        description: Ngày dữ liệu của snapshot hiện tại.
+      - name: previous_batch_id
+        description: Batch thành công gần nhất cho snapshot trước.
+      - name: current_batch_id
+        description: Batch thành công gần nhất cho snapshot hiện tại.
+      - name: vaers_id
+        description: Mã report VAERS nếu nguồn cung cấp.
+      - name: source_record_key
+        description: Khóa dùng so sánh row giữa snapshot; với VAERSVAX có thể dựa vào ORDER.
+      - name: identity_method
+        description: Chỉ ra độ tin cậy/loại khóa nguồn được dùng.
+      - name: change_type
+        description: NEW, UPDATED hoặc REMOVED giữa hai snapshot ZIP.
+      - name: change_reason
+        description: Mô tả thay đổi theo sự hiện diện hoặc nội dung dòng trong snapshot.
+      - name: previous_source_row_hash
+        description: Hash dòng trong snapshot trước, NULL nếu dòng mới.
+      - name: current_source_row_hash
+        description: Hash dòng hiện tại, NULL nếu dòng bị gỡ khỏi snapshot.
+      - name: changed_fields
+        description: Tên trường thay đổi; rỗng cho NEW/REMOVED vì không có cặp payload để diff.
+  - name: mart_report_detail
+    description: >
+      Chi tiết một báo cáo VAERS đã xuất hiện trong mart_report. Lấy mô tả và
+      xét nghiệm từ VAERSDATA cùng lô với bản ghi chuẩn, cùng các dòng VAERSVAX
+      từ lô thành công. Giá trị có thể thiếu và được trình bày theo nguồn.
 
   - name: v_ae_frequency_by_vaccine
     description: >

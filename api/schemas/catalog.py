@@ -21,6 +21,7 @@ class Column(BaseModel):
     column_name: str
     data_type: str
     nullable: bool
+    key_types: list[str]
     comment: str | None
     null_count: int | None
     null_rate: Decimal | None

@@ -131,7 +131,11 @@ def run(
         return BatchResult(None, connector.name, mode, "dry-run", n, 0, None)
 
     batch_id = str(uuid.uuid4())
-    params = {"since": since.isoformat() if since else None, "limit": limit}
+    params = {
+        "since": since.isoformat() if since else None,
+        "limit": limit,
+        **connector.batch_params(),
+    }
     schema, table = connector.raw_table.split(".")
     cols = [*connector.columns, "_batch_id", "_source_name", "_row_hash", "_payload"]
     insert_raw = sql.SQL(
@@ -156,7 +160,7 @@ def run(
         conn.commit()
 
         snapshot = SnapshotWriter(connector.name, batch_id, params) if mode == "live" else None
-        stats = {"bytes": 0, "fetched": 0}
+        stats = {"bytes": 0, "fetched": 0, "loaded": 0}
 
         def on_page(page: RawPage) -> None:
             stats["bytes"] += len(page.content)
@@ -181,7 +185,15 @@ def run(
                         for rec, h in zip(chunk, hashes, strict=True)
                     ],
                 )
+                # Keep the active batch observable to the dashboard. rowcount is
+                # the number actually inserted after ON CONFLICT DO NOTHING.
+                stats["loaded"] += cur.rowcount
                 cur.executemany(insert_seen, [(batch_id, h) for h in hashes])
+            conn.execute(
+                "update meta.ingestion_batch set rows_fetched = %s, row_count = %s, bytes = %s "
+                "where batch_id = %s",
+                (stats["fetched"], stats["loaded"], stats["bytes"], batch_id),
+            )
             conn.commit()
 
         try:

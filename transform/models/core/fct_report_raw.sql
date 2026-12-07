@@ -1,4 +1,4 @@
--- fct_report_raw. Grain: một dòng cho mỗi báo cáo hợp lệ năm 2021 (COVID19, có triệu chứng) trước khi khử trùng lặp.
+-- fct_report_raw. Grain: một dòng cho mỗi báo cáo hợp lệ từ năm 2021 (COVID19, có triệu chứng) trước khi khử trùng lặp.
 -- Làm sạch ngày và tuổi vô lý theo data_contract.md 3, 4 và decision_log.md 28, 30, 32.
 
 with dedup_raw_id as (
@@ -8,16 +8,42 @@ with dedup_raw_id as (
     where vaers_id is not null
       and vaers_id ~ '^\d+$'
       and recvdate >= date '2021-01-01'
-      and recvdate <= date '2021-12-31'
-    order by vaers_id, ingested_at desc, row_hash
+      --and recvdate <= date '2021-12-31'
+    order by vaers_id, snapshot_as_of desc, last_seen_at desc, row_hash
+
+),
+
+latest_vaccine_rows as (
+
+    select *
+    from (
+        select
+            v.*,
+            row_number() over (
+                partition by v.vaers_id, coalesce(v.vax_order::text, v.row_hash)
+                order by v.snapshot_as_of desc, v.last_seen_at desc, v.row_hash
+            ) as version_rank
+        from {{ ref('stg_vaers__vax') }} as v
+    ) as ranked
+    where version_rank = 1
 
 ),
 
 covid_reports as (
 
     select distinct vaers_id
-    from {{ ref('stg_vaers__vax') }}
+    from latest_vaccine_rows
     where vax_type = 'COVID19'
+
+),
+
+latest_symptom_versions as (
+
+    select distinct on (s.vaers_id)
+        s.vaers_id,
+        s.row_hash
+    from {{ ref('stg_vaers__symptom_rows') }} as s
+    order by s.vaers_id, s.snapshot_as_of desc, s.last_seen_at desc, s.row_hash
 
 ),
 
@@ -36,6 +62,9 @@ symptom_counts as (
             'g'
         ))::integer as n_symptoms
     from {{ ref('stg_vaers__symptoms') }} as s
+    inner join latest_symptom_versions as latest
+        on latest.vaers_id = s.vaers_id
+       and latest.row_hash = s.raw_row_hash
     where s.symptom_name is not null
       and trim(s.symptom_name) <> ''
     group by s.vaers_id
@@ -76,7 +105,8 @@ cleaned as (
         coalesce(d.er_visit = 'Y' or d.er_ed_visit = 'Y', false) as er_visit,
         coalesce(d.l_threat = 'Y', false)  as life_threatening,
         coalesce(d.disable = 'Y', false)   as disabled,
-        d.batch_id
+        d.batch_id,
+        d.row_hash as source_row_hash
     from dedup_raw_id as d
     join covid_reports as c
         on c.vaers_id = d.vaers_id
@@ -105,7 +135,8 @@ select
     c.er_visit,
     c.life_threatening,
     c.disabled,
-    c.batch_id
+    c.batch_id,
+    c.source_row_hash
 from cleaned as c
 left join {{ ref('dim_date') }} as dt_recv
     on dt_recv.date_day = c.recvdate

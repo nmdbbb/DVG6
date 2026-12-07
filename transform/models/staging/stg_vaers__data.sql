@@ -3,12 +3,21 @@
 
 with raw_data as (
 
-    select r.*
+    select
+        r.*,
+        b.batch_id as active_batch_id,
+        b.dataset_year,
+        b.snapshot_as_of,
+        b.snapshot_id,
+        b.dataset_sha256,
+        b.snapshot_loaded_at as last_seen_at
     from {{ source('raw', 'vaers_data') }} as r
-    inner join {{ source('meta', 'ingestion_batch') }} as b
-        on r._batch_id = b.batch_id
-    where b.status = 'success'
-
+    inner join {{ ref('stg_vaers__active_snapshot_batches') }} as b
+        on b.source_name = r._source_name
+       and b.source_name = 'vaers_data'
+    inner join {{ source('meta', 'ingestion_batch_row') }} as br
+        on br.batch_id = b.batch_id
+       and br.row_hash = r._row_hash
 )
 
 select
@@ -66,7 +75,12 @@ select
     upper(nullif(trim("ER_ED_VISIT"), '')) as er_ed_visit,
     nullif(trim("ALLERGIES"), '') as allergies,
     nullif(trim("ORDER"), '')::integer as vax_order,
-    _batch_id as batch_id,
+    active_batch_id as batch_id,
+    dataset_year,
+    snapshot_as_of,
+    snapshot_id,
+    dataset_sha256,
     _ingested_at as ingested_at,
+    last_seen_at,
     _row_hash as row_hash
 from raw_data

@@ -7,11 +7,17 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import Connection, text
 
-from api.deps import get_conn
+from api.deps import get_conn, require_role
 from api.schemas.common import Envelope, envelope
 from api.schemas.meta import Batch, LayerTable, QualityCheck, QualityRun, Source
+from api.services.ops import batch_rows, layer_rows, quality_run_rows
+from api.services.quality_assessment import (
+    add_check_detail,
+    assessed_table_for_check,
+    dimension_for_check,
+)
 
-router = APIRouter(prefix="/meta", tags=["meta"])
+router = APIRouter(prefix="/meta", tags=["meta"], dependencies=[Depends(require_role("admin"))])
 
 
 @router.get("/sources", response_model=Envelope[list[Source]])
@@ -47,28 +53,9 @@ def batches(
     limit: int = Query(100, ge=1, le=1000),
     conn: Connection = Depends(get_conn),
 ):
-    rows = (
-        conn.execute(
-            text(
-                """
-            select batch_id, source_name, source_mode, started_at, finished_at, status, rows_fetched,
-                   row_count, bytes, error_message,
-                   extract(epoch from finished_at - started_at)::float as duration_seconds
-            from meta.ingestion_batch
-            where (cast(:source as text) is null or source_name = :source)
-              and (cast(:status as text) is null or status = :status)
-              and (cast(:mode as text) is null or source_mode = :mode)
-            order by started_at desc
-            limit :limit
-            """
-            ),
-            {"source": source, "status": status, "mode": mode, "limit": limit},
-        )
-        .mappings()
-        .all()
-    )
+    rows = batch_rows(conn, source=source, status=status, mode=mode, limit=limit)
     as_of = rows[0]["started_at"] if rows else None
-    return envelope([dict(r) for r in rows], "meta.ingestion_batch", as_of)
+    return envelope(rows, "meta.ingestion_batch", as_of)
 
 
 @router.get("/quality", response_model=Envelope[list[QualityCheck]])
@@ -105,46 +92,173 @@ def quality(
 
 @router.get("/quality/runs", response_model=Envelope[list[QualityRun]])
 def quality_runs(limit: int = Query(30, ge=1, le=500), conn: Connection = Depends(get_conn)):
-    rows = (
+    rows = quality_run_rows(conn, limit)
+    as_of = rows[0]["ran_at"] if rows else None
+    return envelope([dict(r) for r in rows], "meta.quality_run", as_of)
+
+
+@router.get("/quality/assessment")
+def quality_assessment(conn: Connection = Depends(get_conn)):
+    """Latest quality run, its batch association, same-run profiles, and dimension-ready checks."""
+    run = (
         conn.execute(
             text(
                 """
-            select run_id, min(ran_at) as ran_at, count(*) as n_checks,
-                   count(*) filter (where passed) as n_passed,
-                   count(*) filter (where not passed and severity = 'error')   as n_error_failed,
-                   count(*) filter (where not passed and severity = 'warning') as n_warning_failed
-            from meta.quality_run
-            group by run_id
-            order by ran_at desc
-            limit :limit
-            """
-            ),
-            {"limit": limit},
+                with latest as (
+                    select run_id
+                    from meta.quality_run
+                    group by run_id
+                    order by max(ran_at) desc
+                    limit 1
+                )
+                select q.run_id, min(q.ran_at) as ran_at,
+                       count(*) as n_checks,
+                       count(*) filter (where q.passed) as n_passed,
+                       count(*) filter (where not q.passed and q.severity = 'error') as n_error_failed,
+                       count(*) filter (where not q.passed and q.severity = 'warning') as n_warning_failed,
+                       max(q.batch_id::text) as batch_id
+                from meta.quality_run q join latest l using (run_id)
+                group by q.run_id
+                """
+            )
         )
         .mappings()
-        .all()
+        .first()
     )
-    as_of = rows[0]["ran_at"] if rows else None
-    return envelope([dict(r) for r in rows], "meta.quality_run", as_of)
+    if run is None:
+        return envelope(
+            {
+                "run": None,
+                "assessed_batch": None,
+                "latest_successful_batch": None,
+                "checks": [],
+                "tables": [],
+            },
+            "meta.quality_run, meta.ingestion_batch, meta.table_profile, meta.column_profile",
+        )
+
+    run_data = dict(run)
+    checks = [
+        dict(row)
+        for row in conn.execute(
+            text(
+                """
+                select check_name, check_source, severity, passed, observed_value,
+                       threshold, message, ran_at
+                from meta.quality_run
+                where run_id = :run_id
+                order by passed, severity, check_name
+                """
+            ),
+            {"run_id": run_data["run_id"]},
+        ).mappings()
+    ]
+
+    assessed_batch = None
+    if run_data["batch_id"]:
+        assessed_batch = (
+            conn.execute(
+                text(
+                    """
+                select batch_id, source_name, source_mode, started_at, finished_at,
+                       status, rows_fetched, row_count
+                from meta.ingestion_batch where batch_id = cast(:batch_id as uuid)
+                """
+                ),
+                {"batch_id": run_data["batch_id"]},
+            )
+            .mappings()
+            .first()
+        )
+
+    latest_batch = (
+        conn.execute(
+            text(
+                """
+            select batch_id, source_name, source_mode, started_at, finished_at,
+                   status, rows_fetched, row_count
+            from meta.ingestion_batch
+            where status = 'success'
+            order by finished_at desc nulls last
+            limit 1
+            """
+            )
+        )
+        .mappings()
+        .first()
+    )
+
+    profile_rows = [
+        dict(row)
+        for row in conn.execute(
+            text(
+                """
+                select t.schema_name, t.table_name, t.row_count, t.profiled_at,
+                       c.column_name, c.null_count, c.null_rate
+                from meta.table_profile t
+                left join meta.column_profile c
+                  on c.run_id = t.run_id
+                 and c.schema_name = t.schema_name
+                 and c.table_name = t.table_name
+                where t.run_id = :run_id
+                  and t.schema_name in ('raw', 'staging', 'core', 'analytics')
+                order by array_position(array['raw','staging','core','analytics'], t.schema_name),
+                         t.table_name, c.column_name
+                """
+            ),
+            {"run_id": run_data["run_id"]},
+        ).mappings()
+    ]
+
+    tables_by_name: dict[str, dict] = {}
+    for row in profile_rows:
+        name = f"{row['schema_name']}.{row['table_name']}"
+        table = tables_by_name.setdefault(
+            name,
+            {
+                "schema_name": row["schema_name"],
+                "table_name": row["table_name"],
+                "row_count": row["row_count"],
+                "profiled_at": row["profiled_at"],
+                "columns": [],
+            },
+        )
+        if row["column_name"] is not None:
+            table["columns"].append(
+                {
+                    "column_name": row["column_name"],
+                    "null_count": row["null_count"],
+                    "null_rate": row["null_rate"],
+                }
+            )
+
+    tables = list(tables_by_name.values())
+    table_rows = {name: row["row_count"] for name, row in tables_by_name.items()}
+    table_names = list(table_rows)
+    for check in checks:
+        check["dimension"] = dimension_for_check(check["check_name"], check["check_source"])
+        check["assessed_table"] = assessed_table_for_check(
+            check["check_name"], check["check_source"], table_names
+        )
+        add_check_detail(check, table_rows)
+
+    payload = {
+        "run": run_data,
+        "assessed_batch": dict(assessed_batch) if assessed_batch else None,
+        "latest_successful_batch": dict(latest_batch) if latest_batch else None,
+        "checks": checks,
+        "tables": tables,
+    }
+    return envelope(
+        payload,
+        "meta.quality_run, meta.ingestion_batch, meta.table_profile, meta.column_profile",
+        run_data["ran_at"],
+    )
 
 
 @router.get("/layers", response_model=Envelope[list[LayerTable]])
 def layers(conn: Connection = Depends(get_conn)):
     """Số dòng từng bảng ở mỗi tầng, theo lần profile mới nhất (quality.runner ghi)."""
-    rows = (
-        conn.execute(
-            text(
-                """
-            select schema_name, table_name, row_count, profiled_at
-            from meta.table_profile
-            where run_id = (select run_id from meta.table_profile order by profiled_at desc limit 1)
-            order by array_position(array['raw','staging','core','analytics','meta'], schema_name),
-                     table_name
-            """
-            )
-        )
-        .mappings()
-        .all()
-    )
+    rows = layer_rows(conn)
     as_of = rows[0]["profiled_at"] if rows else None
     return envelope([dict(r) for r in rows], "meta.table_profile", as_of)

@@ -155,74 +155,96 @@ def _top_symptoms(limit: int = 10) -> pl.DataFrame:
     )
 
 
-def run_a1() -> dict[str, pl.DataFrame]:
+def run_a1(split_by_manufacturer: bool = False) -> dict[str, pl.DataFrame]:
+    """Plot total symptom-report frequency, optionally broken down by manufacturer."""
     import matplotlib.pyplot as plt
 
-    require_core_relations(
-        "fct_report",
-        "fct_report_symptom",
-        "fct_report_vaccine",
-        "dim_symptom",
-        "dim_vaccine",
-    )
+    require_core_relations("fct_report", "fct_report_symptom", "dim_symptom")
+    if split_by_manufacturer:
+        require_core_relations("fct_report_vaccine", "dim_vaccine")
     require_nonempty_core("fct_report")
-    result = query_df(
+
+    total = query_df(
         """
-        WITH report_manufacturer AS (
-            SELECT DISTINCT rv.report_key, dv.vax_manu
-            FROM core.fct_report_vaccine rv
-            JOIN core.dim_vaccine dv ON dv.vaccine_key = rv.vaccine_key
-            WHERE dv.vax_manu IN ('PFIZER-BIONTECH', 'MODERNA', 'JANSSEN')
-        ),
-        manufacturer_totals AS (
-            SELECT vax_manu, COUNT(DISTINCT report_key) AS total_reports
-            FROM report_manufacturer GROUP BY vax_manu
-        ),
-        top_10 AS (
-            SELECT fs.symptom_key FROM core.fct_report_symptom fs
+        WITH top_10 AS (
+            SELECT fs.symptom_key, ds.symptom_name,
+                   COUNT(DISTINCT fs.report_key) AS report_count
+            FROM core.fct_report_symptom fs
             JOIN core.dim_symptom ds ON ds.symptom_key = fs.symptom_key
             WHERE fs.symptom_key <> -1
-            GROUP BY fs.symptom_key
-            ORDER BY COUNT(DISTINCT fs.report_key) DESC, fs.symptom_key LIMIT 10
+            GROUP BY fs.symptom_key, ds.symptom_name
+            ORDER BY report_count DESC, fs.symptom_key
+            LIMIT 10
         )
-        SELECT ds.symptom_name, rm.vax_manu,
-               COUNT(DISTINCT fs.report_key) AS report_count,
-               mt.total_reports,
-               ROUND(100.0 * COUNT(DISTINCT fs.report_key)
-                     / NULLIF(mt.total_reports, 0), 3) AS pct_manufacturer_reports
-        FROM core.fct_report_symptom fs
-        JOIN top_10 t ON t.symptom_key = fs.symptom_key
-        JOIN core.dim_symptom ds ON ds.symptom_key = fs.symptom_key
-        JOIN report_manufacturer rm ON rm.report_key = fs.report_key
-        JOIN manufacturer_totals mt ON mt.vax_manu = rm.vax_manu
-        GROUP BY ds.symptom_name, rm.vax_manu, mt.total_reports
-        ORDER BY ds.symptom_name, rm.vax_manu
+        SELECT symptom_name, report_count
+        FROM top_10
+        ORDER BY report_count DESC, symptom_name
         """
     )
-    save_csv(result, "01_frequency_by_vaccine.csv")
-    if not result.is_empty():
-        pdf = result.to_pandas()
-        symptoms = pdf.groupby("symptom_name")["report_count"].sum().sort_values().index
-        manufacturers = [
-            maker
-            for maker in ("PFIZER-BIONTECH", "MODERNA", "JANSSEN")
-            if maker in set(pdf["vax_manu"])
-        ]
-        x = np.arange(len(symptoms))
-        width = 0.8 / max(len(manufacturers), 1)
-        fig, ax = plt.subplots(figsize=(15, 7))
-        for i, maker in enumerate(manufacturers):
-            group = pdf[pdf["vax_manu"] == maker].set_index("symptom_name")
-            values = group["pct_manufacturer_reports"].reindex(symptoms).fillna(0)
-            offset = (i - (len(manufacturers) - 1) / 2) * width
-            ax.bar(x + offset, values, width=width, label=maker)
-        ax.set(
-            xlabel="Symptom",
-            ylabel="Percent of manufacturer reports (%)",
-            xticks=x,
-            xticklabels=symptoms,
+    save_csv(total, "01_frequency_total.csv")
+    outputs = {"symptom_frequency_total": total}
+    by_manufacturer = pl.DataFrame()
+    if split_by_manufacturer:
+        by_manufacturer = query_df(
+            """
+            WITH top_10 AS (
+                SELECT fs.symptom_key, ds.symptom_name,
+                       COUNT(DISTINCT fs.report_key) AS total_report_count
+                FROM core.fct_report_symptom fs
+                JOIN core.dim_symptom ds ON ds.symptom_key = fs.symptom_key
+                WHERE fs.symptom_key <> -1
+                GROUP BY fs.symptom_key, ds.symptom_name
+                ORDER BY total_report_count DESC, fs.symptom_key
+                LIMIT 10
+            ), report_manufacturer AS (
+                SELECT DISTINCT rv.report_key, dv.vax_manu
+                FROM core.fct_report_vaccine rv
+                JOIN core.dim_vaccine dv ON dv.vaccine_key = rv.vaccine_key
+                WHERE dv.vax_manu IN ('PFIZER-BIONTECH', 'MODERNA', 'JANSSEN')
+            )
+            SELECT t.symptom_name, rm.vax_manu AS manufacturer,
+                   COUNT(DISTINCT fs.report_key) AS report_count,
+                   t.total_report_count
+            FROM top_10 t
+            JOIN core.fct_report_symptom fs ON fs.symptom_key = t.symptom_key
+            JOIN report_manufacturer rm ON rm.report_key = fs.report_key
+            GROUP BY t.symptom_name, t.total_report_count, rm.vax_manu
+            ORDER BY t.total_report_count DESC, t.symptom_name, rm.vax_manu
+            """
         )
-        ax.set_title("Top 10 symptoms by manufacturer", fontsize=14, pad=12)
+        save_csv(by_manufacturer, "01_frequency_by_manufacturer.csv")
+        outputs["symptom_frequency_by_manufacturer"] = by_manufacturer
+
+    if not total.is_empty():
+        total_pdf = total.to_pandas()
+        symptoms = total_pdf.sort_values("report_count")["symptom_name"]
+        x = np.arange(len(symptoms))
+        fig, ax = plt.subplots(figsize=(15, 7))
+        if split_by_manufacturer:
+            maker_pdf = by_manufacturer.to_pandas()
+            maker_counts = maker_pdf.pivot_table(
+                index="symptom_name", columns="manufacturer", values="report_count", aggfunc="sum"
+            ).reindex(index=symptoms, fill_value=0)
+            bottom = np.zeros(len(symptoms), dtype=float)
+            makers = ("PFIZER-BIONTECH", "MODERNA", "JANSSEN")
+            colors = ("#4C78A8", "#F58518", "#54A24B")
+            for maker, color in zip(makers, colors, strict=True):
+                values = (
+                    maker_counts[maker].fillna(0).to_numpy()
+                    if maker in maker_counts
+                    else np.zeros(len(symptoms))
+                )
+                ax.bar(x, values, bottom=bottom, label=maker, color=color)
+                bottom += values
+            ax.set_title("Top 10 symptom report counts by manufacturer", fontsize=14, pad=10)
+            ax.set_ylabel("Distinct reports per manufacturer (segments may overlap)")
+            ax.legend(title="Manufacturer", frameon=False)
+        else:
+            values = total_pdf.set_index("symptom_name")["report_count"].reindex(symptoms)
+            ax.bar(x, values, color="#4C78A8")
+            ax.set_title("Top 10 symptoms — total report frequency", fontsize=14, pad=10)
+            ax.set_ylabel("Distinct reports mentioning symptom")
+        ax.set(xlabel="Symptom", xticks=x, xticklabels=symptoms)
         ax.tick_params(axis="x", labelrotation=45, labelsize=9)
         for label in ax.get_xticklabels():
             label.set_ha("right")
@@ -230,9 +252,24 @@ def run_a1() -> dict[str, pl.DataFrame]:
         ax.grid(axis="y", linestyle="--", linewidth=0.6, alpha=0.35)
         ax.set_axisbelow(True)
         ax.spines[["top", "right"]].set_visible(False)
-        ax.legend(title="Manufacturer", frameon=False, ncols=1)
-        _save_plot(fig, "01_frequency_by_vaccine.png")
-    return {"frequency_by_vaccine": result}
+        _save_plot(
+            fig,
+            (
+                "01_frequency_by_manufacturer.png"
+                if split_by_manufacturer
+                else "01_frequency_total.png"
+            ),
+        )
+
+    if split_by_manufacturer:
+        outputs["manufacturer_count_note"] = pl.DataFrame(
+            {
+                "interpretation": [
+                    "Overall frequency counts each report once per symptom. Manufacturer segments count distinct report-manufacturer pairs; reports listing multiple manufacturers can occur in multiple segments, so stacked totals may exceed overall unique-report counts."
+                ]
+            }
+        )
+    return outputs
 
 
 def run_a2() -> dict[str, pl.DataFrame]:
@@ -703,13 +740,8 @@ def run_a11(top_n: int = 10, min_pair_reports: int = 1) -> dict[str, pl.DataFram
     return {"symptom_cooccurrence_pairs": pair_stats}
 
 
-def run_a12(
-    group_by_x: str = "age_group",
-    group_by_y: str = "sex",
-    selected_symptom: str | None = None,
-    top_n: int = 10,
-) -> dict[str, pl.DataFrame]:
-    """Compare report-level symptom percentages across two selected dimensions."""
+def run_a12(group_by: str = "age_group", top_n: int = 10) -> dict[str, pl.DataFrame]:
+    """Compare top symptom-report percentages across one selected dimension."""
     from textwrap import fill
 
     import matplotlib.pyplot as plt
@@ -728,10 +760,8 @@ def run_a12(
         ),
         "report_year": "COALESCE(EXTRACT(YEAR FROM r.recvdate)::integer::text, 'UNKNOWN')",
     }
-    if group_by_x not in dimensions or group_by_y not in dimensions:
-        raise ValueError(f"Dimensions must be selected from: {', '.join(dimensions)}")
-    if group_by_x == group_by_y:
-        raise ValueError("Choose two different grouping dimensions")
+    if group_by not in dimensions:
+        raise ValueError(f"Dimension must be selected from: {', '.join(dimensions)}")
     if top_n < 1:
         raise ValueError("top_n must be a positive integer")
 
@@ -745,10 +775,7 @@ def run_a12(
         "dim_sex",
     )
     require_nonempty_core("fct_report")
-
-    x_expr = dimensions[group_by_x]
-    y_expr = dimensions[group_by_y]
-    selected_filter = "(%s::text IS NULL OR LOWER(BTRIM(ds.symptom_name)) = LOWER(BTRIM(%s::text)))"
+    group_expr = dimensions[group_by]
     stats = query_df(
         f"""
         WITH selected_symptoms AS (
@@ -757,118 +784,77 @@ def run_a12(
             FROM core.fct_report_symptom fs
             JOIN core.dim_symptom ds ON ds.symptom_key = fs.symptom_key
             WHERE fs.symptom_key <> -1
-              AND {selected_filter}
             GROUP BY ds.symptom_key, ds.symptom_name
             ORDER BY symptom_total DESC, ds.symptom_name
-            LIMIT CASE WHEN %s::text IS NULL THEN %s ELSE 1 END
-        ),
-        report_groups AS (
-            SELECT DISTINCT r.report_key,
-                   {x_expr} AS group_x,
-                   {y_expr} AS group_y
+            LIMIT {int(top_n)}
+        ), report_groups AS (
+            SELECT DISTINCT r.report_key, {group_expr} AS group_value
             FROM core.fct_report r
             LEFT JOIN core.dim_age_group ag ON ag.age_group_key = r.age_group_key
             LEFT JOIN core.dim_sex sx ON sx.sex_key = r.sex_key
             LEFT JOIN core.fct_report_vaccine rv ON rv.report_key = r.report_key
             LEFT JOIN core.dim_vaccine dv ON dv.vaccine_key = rv.vaccine_key
-        ),
-        group_counts AS (
-            SELECT group_x, group_y, COUNT(DISTINCT report_key)::bigint AS group_reports
-            FROM report_groups
-            GROUP BY group_x, group_y
+        ), group_counts AS (
+            SELECT group_value, COUNT(DISTINCT report_key)::bigint AS group_reports
+            FROM report_groups GROUP BY group_value
         )
-        SELECT gc.group_x,
-               gc.group_y,
-               ss.symptom_key,
-               ss.symptom_name,
-               gc.group_reports,
+        SELECT gc.group_value, ss.symptom_key, ss.symptom_name, gc.group_reports,
                COUNT(DISTINCT fs.report_key)::bigint AS symptom_reports,
-               100.0 * COUNT(DISTINCT fs.report_key)
-                   / NULLIF(gc.group_reports, 0) AS symptom_pct
+               100.0 * COUNT(DISTINCT fs.report_key) / NULLIF(gc.group_reports, 0) AS symptom_pct
         FROM group_counts gc
-        JOIN report_groups rg ON rg.group_x = gc.group_x AND rg.group_y = gc.group_y
+        JOIN report_groups rg ON rg.group_value = gc.group_value
         CROSS JOIN selected_symptoms ss
         LEFT JOIN core.fct_report_symptom fs
           ON fs.report_key = rg.report_key AND fs.symptom_key = ss.symptom_key
-        GROUP BY gc.group_x, gc.group_y, gc.group_reports,
-                 ss.symptom_key, ss.symptom_name
-        ORDER BY gc.group_x, gc.group_y, ss.symptom_name
-        """,
-        [selected_symptom, selected_symptom, selected_symptom, top_n],
+        GROUP BY gc.group_value, ss.symptom_key, ss.symptom_name, gc.group_reports
+        ORDER BY gc.group_value, ss.symptom_name
+        """
     )
     if stats.is_empty():
-        if selected_symptom and selected_symptom.strip():
-            raise RuntimeError(
-                f"No reports found for symptom '{selected_symptom}'. Check its exact name."
-            )
         raise RuntimeError("No report-symptom combinations are available for this comparison.")
 
     save_csv(stats, "12_symptom_percentage_by_group.csv")
     frame = stats.to_pandas()
-    if selected_symptom and selected_symptom.strip():
-        plot_symptoms = [selected_symptom.strip()]
-    else:
-        plot_symptoms = (
-            frame.groupby("symptom_name", as_index=False)["symptom_reports"]
-            .sum()
-            .sort_values(["symptom_reports", "symptom_name"], ascending=[False, True])
-            .head(5)["symptom_name"]
-            .tolist()
-        )
-
-    def visible_groups(data: pd.DataFrame, column: str) -> list[str]:
-        totals = (
-            data.groupby(column, as_index=False)["group_reports"]
-            .max()
-            .sort_values(["group_reports", column], ascending=[False, True])
-        )
-        labels = totals[column].astype(str).head(10).tolist()
-        all_labels = totals[column].astype(str).tolist()
-        unknown = [label for label in all_labels if label.upper().startswith("UNKNOWN")]
-        labels = [label for label in labels if not label.upper().startswith("UNKNOWN")]
-        dimension = group_by_x if column == "group_x" else group_by_y
-
-        if dimension == "age_group":
-            age_order = ["5-11", "12-15", "16-18", "19-30", "31-50", "51-65", "66+"]
-            labels = sorted(
-                labels,
-                key=lambda value: age_order.index(value) if value in age_order else len(age_order),
-            )
-        elif dimension == "sex":
-            sex_order = {"F": 0, "M": 1}
-            labels = sorted(labels, key=lambda value: (sex_order.get(value, 2), value))
-        elif dimension == "report_year":
-            labels = sorted(
-                labels,
-                key=lambda value: (not value.isdigit(), int(value) if value.isdigit() else value),
-            )
-        elif dimension == "dose_series":
-            labels = sorted(
-                labels,
-                key=lambda value: (not value.isdigit(), int(value) if value.isdigit() else value),
-            )
-
-        return labels + unknown[:1]
-
-    ncols = 1 if len(plot_symptoms) == 1 else 2
-    nrows = (len(plot_symptoms) + ncols - 1) // ncols
-    fig, axes = plt.subplots(
-        nrows,
-        ncols,
-        figsize=(10.5 if ncols == 1 else 14.5, (6.0 if ncols == 1 else 4.4) * nrows),
-        squeeze=False,
+    symptom_order = (
+        frame.groupby("symptom_name", as_index=False)["symptom_reports"]
+        .sum()
+        .sort_values(["symptom_reports", "symptom_name"], ascending=[False, True])
+        .head(top_n)["symptom_name"]
+        .tolist()
     )
+    group_totals = (
+        frame.groupby("group_value", as_index=False)["group_reports"]
+        .max()
+        .sort_values(["group_reports", "group_value"], ascending=[False, True])
+    )
+    labels = group_totals["group_value"].astype(str).tolist()
+    unknown = [label for label in labels if label.upper().startswith("UNKNOWN")]
+    visible = [label for label in labels if not label.upper().startswith("UNKNOWN")][:10]
+    if group_by == "age_group":
+        age_order = ["5-11", "12-15", "16-18", "19-30", "31-50", "51-65", "66+"]
+        visible.sort(
+            key=lambda value: age_order.index(value) if value in age_order else len(age_order)
+        )
+    elif group_by == "sex":
+        sex_order = {"F": 0, "M": 1}
+        visible.sort(key=lambda value: (sex_order.get(value, 2), value))
+    elif group_by in {"report_year", "dose_series"}:
+        visible.sort(
+            key=lambda value: (not value.isdigit(), int(value) if value.isdigit() else value)
+        )
+    visible += unknown[:1]
+
+    ncols = 2
+    nrows = (len(symptom_order) + ncols - 1) // ncols
+    fig, axes = plt.subplots(nrows, ncols, figsize=(14, 4.4 * nrows), squeeze=False)
     visible_max = float(frame["symptom_pct"].max())
     color_max = min(100.0, max(10.0, float(np.ceil(visible_max / 10.0) * 10.0)))
     images = []
-    for ax, symptom in zip(axes.flat, plot_symptoms, strict=False):
+    for ax, symptom in zip(axes.flat, symptom_order, strict=False):
         data = frame[frame["symptom_name"] == symptom]
-        x_labels = visible_groups(data, "group_x")
-        y_labels = visible_groups(data, "group_y")
-        panel = data.pivot(index="group_y", columns="group_x", values="symptom_pct")
-        panel = panel.reindex(index=y_labels, columns=x_labels)
+        values = data.set_index("group_value")["symptom_pct"].reindex(visible)
         image = ax.imshow(
-            np.ma.masked_invalid(panel.to_numpy(dtype=float)),
+            np.ma.masked_invalid(values.to_numpy(dtype=float).reshape(1, -1)),
             cmap="YlOrRd",
             vmin=0,
             vmax=color_max,
@@ -876,68 +862,56 @@ def run_a12(
             interpolation="none",
         )
         images.append(image)
-        ax.set_title(symptom, fontsize=11, pad=9, loc="left", fontweight="semibold")
+        ax.set_title(symptom, fontsize=11, pad=8, loc="left", fontweight="semibold")
         ax.set_xticks(
-            range(len(x_labels)),
-            [fill(label, width=20, break_long_words=False) for label in x_labels],
-            rotation=60,
+            range(len(visible)),
+            [fill(value, width=16, break_long_words=False) for value in visible],
+            rotation=55,
             ha="right",
             rotation_mode="anchor",
         )
-        ax.set_yticks(
-            range(len(y_labels)),
-            [fill(label, width=22, break_long_words=False) for label in y_labels],
-        )
-        ax.tick_params(axis="x", labelsize=8, pad=5)
-        ax.tick_params(axis="y", labelsize=8, pad=4)
-        ax.set_xlabel(group_by_x.replace("_", " ").title(), fontsize=9, labelpad=8)
-        ax.set_ylabel(group_by_y.replace("_", " ").title(), fontsize=9, labelpad=8)
-        ax.set_xticks(np.arange(-0.5, len(x_labels), 1), minor=True)
-        ax.set_yticks(np.arange(-0.5, len(y_labels), 1), minor=True)
+        ax.set_yticks([])
+        ax.set_xlabel(group_by.replace("_", " ").title(), fontsize=9)
+        for idx, group_value in enumerate(visible):
+            cell = data[data["group_value"] == group_value]
+            if cell.empty:
+                continue
+            row = cell.iloc[0]
+            pct = float(row["symptom_pct"] or 0)
+            ax.text(
+                idx,
+                0,
+                f"{pct:.1f}%\n{int(row['symptom_reports']):,}/{int(row['group_reports']):,}",
+                ha="center",
+                va="center",
+                fontsize=7,
+                color="white" if pct >= color_max * 0.58 else "#222222",
+            )
+        ax.set_xticks(np.arange(-0.5, len(visible), 1), minor=True)
+        ax.set_yticks([-0.5, 0.5], minor=True)
         ax.grid(which="minor", color="white", linewidth=1.0)
         ax.tick_params(which="minor", bottom=False, left=False)
-        ax.set_xlim(-0.5, len(x_labels) - 0.5)
-        ax.set_ylim(len(y_labels) - 0.5, -0.5)
-        annotation_size = 6 if len(x_labels) * len(y_labels) > 70 else 7
-        for row_idx, y_value in enumerate(y_labels):
-            for col_idx, x_value in enumerate(x_labels):
-                cell = data[(data["group_x"] == x_value) & (data["group_y"] == y_value)]
-                if cell.empty:
-                    continue
-                record = cell.iloc[0]
-                pct = float(record["symptom_pct"] or 0)
-                count = int(record["symptom_reports"])
-                denom = int(record["group_reports"])
-                ax.text(
-                    col_idx,
-                    row_idx,
-                    f"{pct:.1f}%\n{count:,}/{denom:,}",
-                    ha="center",
-                    va="center",
-                    fontsize=annotation_size,
-                    color="white" if pct >= color_max * 0.58 else "#222222",
-                )
-    for ax in axes.flat[len(plot_symptoms) :]:
+        ax.set_xlim(-0.5, len(visible) - 0.5)
+    for ax in axes.flat[len(symptom_order) :]:
         ax.set_visible(False)
     fig.suptitle(
-        f"Symptom reporting by {group_by_x.replace('_', ' ').title()} × "
-        f"{group_by_y.replace('_', ' ').title()}\n"
-        "Cell labels show percentage and symptom reports / subgroup reports",
+        f"Top {len(symptom_order)} symptom reporting by {group_by.replace('_', ' ').title()}\n"
+        "Cell labels show symptom reports / subgroup reports",
         fontsize=13,
         fontweight="semibold",
-        y=0.985,
+        y=0.99,
     )
-    fig.subplots_adjust(left=0.09, right=0.89, bottom=0.18, top=0.92, wspace=0.35, hspace=0.55)
+    fig.subplots_adjust(left=0.06, right=0.9, bottom=0.15, top=0.92, wspace=0.22, hspace=0.65)
     colorbar_ax = fig.add_axes([0.925, 0.2, 0.018, 0.68])
     fig.colorbar(
         images[0],
         cax=colorbar_ax,
-        label=f"Reports with symptom (%)\nColor scale: 0–{color_max:.0f}%",
+        label=f"Reports with symptom (%)\nColor scale: 0-{color_max:.0f}%",
     )
     _save_plot(fig, "12_symptom_percentage_by_group.png", tight=False)
     print(
-        "Each cell shows symptom reports / all distinct reports in that group. UNKNOWN categories are retained. "
-        "For product or dose-series comparisons, one report can belong to multiple groups if multiple vaccines were recorded. "
+        "Each cell shows distinct reports with symptom / all distinct reports in that group. UNKNOWN is retained. "
+        "Product, manufacturer, and dose groups can overlap when multiple vaccines are recorded. "
         "These are report percentages, not incidence among vaccinated people."
     )
     return {"symptom_percentage_by_group": stats}

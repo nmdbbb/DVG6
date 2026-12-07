@@ -15,6 +15,12 @@ SOURCES: dict[str, type[Connector]] = {
     VaersVax.name: VaersVax,
 }
 
+# Chỉ là fixture cho CI (docs/sources.md): vẫn gọi được bằng `run --source source_demo`,
+# nhưng không nằm trong `run-all` nên không lọt vào warehouse thật.
+CI_FIXTURE_SOURCES: frozenset[str] = frozenset({SourceDemo.name})
+
+PRODUCT_SOURCES: list[str] = sorted(name for name in SOURCES if name not in CI_FIXTURE_SOURCES)
+
 
 def get(name: str) -> Connector:
     try:

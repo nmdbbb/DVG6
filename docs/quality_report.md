@@ -2,7 +2,7 @@
 
 > File sinh tự động bởi `make quality` (quality/runner.py). Không sửa tay.
 
-- Lần chạy: `b104d993-2fe9-4908-b3c4-d12697b8f09b` lúc 2026-11-19 18:36 UTC
+- Lần chạy: `0c55276b-8329-4974-8b39-dc8e3d57ef3e` lúc 2026-12-06 10:14 UTC
 - Tổng check: 137 · error fail: **0** · warning fail: **0**
 - Kết luận: Đạt — pipeline được đi tiếp
 
@@ -10,6 +10,13 @@
 |---|---|---|---|---|---|
 | PASS | error | dbt | `dbt:accepted_values_dim_vaccine_vax_manu__PFIZER_BIONTECH__MODERNA__JANSSEN__OTHER__UNKNOWN` | 0 | == 0 |
 | PASS | error | dbt | `dbt:accepted_values_fct_report_allergen_match_type__exact__fuzzy__unmapped` | 0 | == 0 |
+| PASS | error | dbt | `dbt:accepted_values_mart_dimension_value_dimension__manufacturer__product__age_group__sex__symptom__report_year__outcome` | 0 | == 0 |
+| PASS | error | dbt | `dbt:accepted_values_mart_report_age_group__5_11__12_15__16_18__19_30__31_50__51_65__66___UNKNOWN` | 0 | == 0 |
+| PASS | error | dbt | `dbt:accepted_values_mart_report_sex__F__M__UNKNOWN_UNSPECIFIED` | 0 | == 0 |
+| PASS | error | dbt | `dbt:accepted_values_mart_report_vaccine_manufacturer__PFIZER_BIONTECH__MODERNA__JANSSEN__OTHER__UNKNOWN` | 0 | == 0 |
+| PASS | error | dbt | `dbt:accepted_values_mart_symptom_by_group_dim_x__product__manufacturer__dose_series__age_group__sex__report_year` | 0 | == 0 |
+| PASS | error | dbt | `dbt:accepted_values_mart_symptom_outcome_outcome__hospitalized__er_visit__life_threatening__disability__death` | 0 | == 0 |
+| PASS | error | dbt | `dbt:assert_mart_report_symptom_grain` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_dim_age_group_age_group_key` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_dim_age_group_age_group_label` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_dim_age_group_sort_order` | 0 | == 0 |
@@ -23,8 +30,6 @@
 | PASS | error | dbt | `dbt:not_null_dim_date_date_day` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_dim_date_date_key` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_dim_date_date_label` | 0 | == 0 |
-| PASS | error | dbt | `dbt:not_null_dim_entity_entity_id` | 0 | == 0 |
-| PASS | error | dbt | `dbt:not_null_dim_entity_entity_key` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_dim_sex_sex_code` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_dim_sex_sex_key` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_dim_sex_sex_label` | 0 | == 0 |
@@ -37,9 +42,6 @@
 | PASS | error | dbt | `dbt:not_null_dim_vaccine_vax_manu` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_dim_vaccine_vax_name` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_dim_vaccine_vax_type` | 0 | == 0 |
-| PASS | error | dbt | `dbt:not_null_fct_main_entity_key` | 0 | == 0 |
-| PASS | error | dbt | `dbt:not_null_fct_main_event_date` | 0 | == 0 |
-| PASS | error | dbt | `dbt:not_null_fct_main_record_id` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_fct_report_age_group_key` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_fct_report_allergen_allergen_key` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_fct_report_allergen_match_type` | 0 | == 0 |
@@ -73,11 +75,19 @@
 | PASS | error | dbt | `dbt:not_null_fct_report_vaccine_vaccine_key` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_fct_report_vaers_id` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_fct_report_vax_date_key` | 0 | == 0 |
+| PASS | error | dbt | `dbt:not_null_mart_dimension_value_value` | 0 | == 0 |
+| PASS | error | dbt | `dbt:not_null_mart_report_duplicate_kept_report_key` | 0 | == 0 |
+| PASS | error | dbt | `dbt:not_null_mart_report_duplicate_report_key` | 0 | == 0 |
+| PASS | error | dbt | `dbt:not_null_mart_report_report_key` | 0 | == 0 |
+| PASS | error | dbt | `dbt:not_null_mart_report_symptom_report_key` | 0 | == 0 |
+| PASS | error | dbt | `dbt:not_null_mart_report_symptom_symptom` | 0 | == 0 |
+| PASS | error | dbt | `dbt:not_null_mart_report_vaccine_report_key` | 0 | == 0 |
+| PASS | error | dbt | `dbt:not_null_mart_symptom_frequency_symptom_rank` | 0 | == 0 |
+| PASS | error | dbt | `dbt:not_null_mart_symptom_onset_symptom_rank` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_report_duplicate_map_kept_vaers_id` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_report_duplicate_map_rule_version` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_report_duplicate_map_vaers_id` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_stg_openfda__substances_substance_name` | 0 | == 0 |
-| PASS | error | dbt | `dbt:not_null_stg_source_demo__records_row_hash` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_stg_vaers__data_row_hash` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_stg_vaers__data_vaers_id` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_stg_vaers__symptoms_symptom_name` | 0 | == 0 |
@@ -85,7 +95,6 @@
 | PASS | error | dbt | `dbt:not_null_stg_vaers__symptoms_vaers_id` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_stg_vaers__vax_row_hash` | 0 | == 0 |
 | PASS | error | dbt | `dbt:not_null_stg_vaers__vax_vaers_id` | 0 | == 0 |
-| PASS | error | dbt | `dbt:relationships_fct_main_entity_key__entity_key__ref_dim_entity_` | 0 | == 0 |
 | PASS | error | dbt | `dbt:relationships_fct_report_age_group_key__age_group_key__ref_dim_age_group_` | 0 | == 0 |
 | PASS | error | dbt | `dbt:relationships_fct_report_allergen_allergen_key__allergen_key__ref_dim_allergen_` | 0 | == 0 |
 | PASS | error | dbt | `dbt:relationships_fct_report_allergen_report_key__report_key__ref_fct_report_` | 0 | == 0 |
@@ -102,6 +111,9 @@
 | PASS | error | dbt | `dbt:relationships_fct_report_vaccine_report_key__report_key__ref_fct_report_` | 0 | == 0 |
 | PASS | error | dbt | `dbt:relationships_fct_report_vaccine_vaccine_key__vaccine_key__ref_dim_vaccine_` | 0 | == 0 |
 | PASS | error | dbt | `dbt:relationships_fct_report_vax_date_key__date_key__ref_dim_date_` | 0 | == 0 |
+| PASS | error | dbt | `dbt:relationships_mart_report_duplicate_kept_report_key__report_key__ref_mart_report_` | 0 | == 0 |
+| PASS | error | dbt | `dbt:relationships_mart_report_symptom_report_key__report_key__ref_mart_report_` | 0 | == 0 |
+| PASS | error | dbt | `dbt:relationships_mart_report_vaccine_report_key__report_key__ref_mart_report_` | 0 | == 0 |
 | PASS | error | dbt | `dbt:test_penicillin_fuzzy_variants` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_dim_age_group_age_group_key` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_dim_age_group_age_group_label` | 0 | == 0 |
@@ -110,8 +122,6 @@
 | PASS | error | dbt | `dbt:unique_dim_date_date_day` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_dim_date_date_key` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_dim_date_date_label` | 0 | == 0 |
-| PASS | error | dbt | `dbt:unique_dim_entity_entity_id` | 0 | == 0 |
-| PASS | error | dbt | `dbt:unique_dim_entity_entity_key` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_dim_sex_sex_code` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_dim_sex_sex_key` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_dim_state_state_code` | 0 | == 0 |
@@ -120,28 +130,18 @@
 | PASS | error | dbt | `dbt:unique_dim_symptom_symptom_name` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_dim_vaccine_vaccine_id` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_dim_vaccine_vaccine_key` | 0 | == 0 |
-| PASS | error | dbt | `dbt:unique_fct_main_record_id` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_fct_report_raw_report_key` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_fct_report_raw_vaers_id` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_fct_report_report_key` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_fct_report_vaers_id` | 0 | == 0 |
+| PASS | error | dbt | `dbt:unique_mart_report_duplicate_report_key` | 0 | == 0 |
+| PASS | error | dbt | `dbt:unique_mart_report_report_key` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_report_duplicate_map_vaers_id` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_stg_openfda__substances_substance_name` | 0 | == 0 |
-| PASS | error | dbt | `dbt:unique_stg_source_demo__records_row_hash` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_stg_vaers__data_row_hash` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_stg_vaers__symptoms_symptom_row_id` | 0 | == 0 |
 | PASS | error | dbt | `dbt:unique_stg_vaers__vax_row_hash` | 0 | == 0 |
-| PASS | error | rules | `dim_entity_pk_unique_not_null` | 0 | == 0 |
-| PASS | error | rules | `fct_main_grain_unique` | 0 | == 0 |
-| PASS | error | rules | `fct_main_no_orphan_entity` | 0 | == 0 |
-| PASS | error | rules | `fct_main_not_empty` | 4926 | > 0 |
 | PASS | error | rules | `fct_report_dedup_reconciliation` | 0 | == 0 |
 | PASS | error | rules | `fct_report_symptom_distinct_reports_le_fct_report` | 0 | == 0 |
-| PASS | error | rules | `raw_to_core_row_reconciliation` | 0.0148 | <= 0.05 |
 | PASS | error | rules | `vaers_symptoms_unpivot_reconciliation` | 0 | == 0 |
-| PASS | warning | dbt | `dbt:accepted_values_dim_entity_category__A__B__C__D` | 0 | == 0 |
-| PASS | warning | rules | `fct_main_event_date_in_range` | 0 | == 0 |
-| PASS | warning | rules | `fct_main_measure_outlier_rate` | 0.0019 | <= 0.005 |
-| PASS | warning | rules | `fct_main_null_rate_measure` | 0.0177 | <= 0.05 |
-| PASS | warning | rules | `fct_main_unknown_entity_rate` | 0.0049 | <= 0.01 |
-| PASS | warning | rules | `latest_batch_freshness_days` | 0.0022 | <= 7 |
+| PASS | warning | rules | `latest_batch_freshness_days` | 0.0757 | <= 7 |

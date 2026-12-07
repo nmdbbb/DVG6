@@ -1,4 +1,5 @@
 # Nhật ký file tải tay (landing)
+| 7 | vaers | `data/landing/vaers/2026-11-30/2026VAERSData.zip` | 2026-12-01 | BaoChau-Ho | 6490493 bytes | `09bf2234a9d13f8801a68fa685cd4bd96e03f255b8b7585e21b09316b2b49e4d` |
 
 > Mỗi file nguồn tải tay một dòng, ghi bằng `make landing-register SOURCE=<nguồn>` (đừng sửa tay).
 > Thư mục `data/` không commit, nên bảng này là bằng chứng duy nhất trong repo về việc nhóm đã dùng chính xác file nào.

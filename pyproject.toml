@@ -17,6 +17,17 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "sqlalchemy>=2.0",
+    "numpy>=1.26",
+    "pandas>=2.0",
+    "scikit-learn>=1.4",
+    "bcrypt>=4.2",
+    "PyJWT>=2.9",
+    # Phân tích EDA theo kỳ trên CPU
+    "numpy>=1.26,<3",
+    "scipy>=1.13,<2",
+    "minisom==2.3.5",
+    # trợ lý chat (LLM_PROVIDER=anthropic)
+    "anthropic>=0.40",
 ]
 
 [project.optional-dependencies]

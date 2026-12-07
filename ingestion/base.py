@@ -83,6 +83,10 @@ class Connector(ABC):
     def describe(self) -> SourceMeta:
         """url, license, tần suất cập nhật, chủ sở hữu — ghi vào meta.source."""
 
+    def batch_params(self) -> dict:
+        """Metadata phạm vi nguồn để lưu cùng ingestion batch (ví dụ năm snapshot)."""
+        return {}
+
     # ------------------------------------------------------------------ có thể override
 
     def render_api_page(self, records: list[dict], page: int, page_size: int, total: int) -> dict:

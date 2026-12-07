@@ -52,3 +52,11 @@ web/dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Offline VAERS cluster artifacts
+/api/.symptom_clusters/
+
+/api/.uc8/
+
+# Dữ liệu xuất cho job train mô hình
+/models/jobs/

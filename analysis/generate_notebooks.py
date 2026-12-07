@@ -3,32 +3,44 @@
 from __future__ import annotations
 
 import json
+import sys
 import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOK_DIR = ROOT / "analysis" / "notebooks"
+sys.path.insert(0, str(ROOT))
 
-# Keep generated entry points aligned with the hand-maintained frontend/backend split.
-FRONTEND_NOTEBOOKS = {
-    "00_eda_overview.ipynb",
-    "01_eda_frequency.ipynb",
-    "09_onset_timing.ipynb",
-    "10_outcomes_by_symptom.ipynb",
-    "11_symptom_cooccurrence.ipynb",
-    "12_symptom_by_group.ipynb",
+# Notebook được tổ chức theo trang web dùng kết quả của nó:
+#   admin_eda/        trang Tổng quan dữ liệu (/eda của quản trị viên, tab Tổng quan của bác sĩ)
+#   models/           Mô hình hỗ trợ › EDA mô hình (/models/eda)
+#   data_processing/  trang Xử lý dữ liệu (rà soát nhiễu, độ nhạy): sinh bởi create_noise_detection_notebook.py
+#   doctor/           tab Phân tích và Tổng quan của trang bác sĩ (/doctor)
+# Tên workflow cũ (khóa) -> tên notebook trong doctor/, theo nhãn câu hỏi trên trang bác sĩ.
+DOCTOR_NOTEBOOKS = {
+    "01_eda_overview.ipynb": "A00_tong_quan.ipynb",
+    "02_eda_frequency.ipynb": "A01_so_bao_cao_theo_bien_co.ipynb",
+    "02_age_sex_heatmap.ipynb": "A02_ty_trong_theo_tuoi_gioi.ipynb",
+    "03_correlation_all_symptoms.ipynb": "A03_lien_he_thong_ke.ipynb",
+    "04_clustering.ipynb": "A04_cum_trieu_chung_theo_tuoi.ipynb",
+    "05_arm.ipynb": "A05_luat_ket_hop.ipynb",
+    "06_som.ipynb": "A06_ban_do_som.ipynb",
+    "07_bipartite.ipynb": "A07_bien_co_theo_di_ung.ipynb",
+    "08_cleaning_impact.ipynb": "A08_phan_bo_do_tuoi.ipynb",
+    "09_onset_timing.ipynb": "A09_thoi_gian_khoi_phat.ipynb",
+    "10_outcomes_by_symptom.ipynb": "A10_ket_cuc.ipynb",
+    "11_symptom_cooccurrence.ipynb": "A11_cap_trieu_chung.ipynb",
+    "12_symptom_by_group.ipynb": "A12_ty_trong_theo_nhom.ipynb",
 }
-BACKEND_NOTEBOOKS = {
-    "02_age_sex_heatmap.ipynb",
-    "03_correlation_all_symptoms.ipynb",
-    "04_clustering.ipynb",
-    "05_arm.ipynb",
-    "06_som.ipynb",
-    "07_bipartite.ipynb",
-    "08_cleaning_impact.ipynb",
-}
-for layer in ("frontend", "backend"):
-    (NOTEBOOK_DIR / layer).mkdir(parents=True, exist_ok=True)
+DOCTOR_DIR = NOTEBOOK_DIR / "doctor"
+ADMIN_DIR = NOTEBOOK_DIR / "admin_eda"
+MODEL_DIR = NOTEBOOK_DIR / "models"
+for folder in (DOCTOR_DIR, ADMIN_DIR, MODEL_DIR):
+    folder.mkdir(parents=True, exist_ok=True)
+
+# Ô do script sinh mang tag này. Khi sinh lại, chỉ các ô có tag bị thay; các ô không tag
+# (phần "So với kỳ trước" viết tay trong A00, A01, A09–A12) được giữ nguyên phía sau.
+GENERATED = "generated"
 
 SETUP = """import sys
 from pathlib import Path
@@ -44,17 +56,32 @@ from IPython.display import display
 from analysis.notebook_utils import FIGURES_DIR, TABLES_DIR
 """
 
+# Phần "Kỳ đang xem" của trang bác sĩ: chỉ báo cáo nhận trong kỳ (mặc định tháng đủ gần nhất).
+# Đặt PERIOD_MONTHS = None để phân tích toàn bộ core như bản notebook cũ.
+DOCTOR_PERIOD = """
+from analysis.notebook_utils import set_report_period
+from analysis.shift_data import resolve_sql_windows
+
+PERIOD_MONTHS = 1
+if PERIOD_MONTHS:
+    WINDOWS = resolve_sql_windows(months=PERIOD_MONTHS)
+    set_report_period(WINDOWS["current_start"], WINDOWS["current_end"])
+    print(f"Kỳ đang xem: {WINDOWS['current_start']} – {WINDOWS['current_end']}")
+else:
+    set_report_period(None)
+"""
+
 WORKFLOWS = [
     (
-        "00_eda_overview.ipynb",
+        "01_eda_overview.ipynb",
         "EDA tổng quan VAERS",
         "Kiểm tra các relation core, quy mô bảng, độ đầy đủ của thuộc tính báo cáo, phân bố nhân khẩu học và xu hướng theo thời gian trong phạm vi đang có ở core.",
         "run_overview",
     ),
     (
-        "01_eda_frequency.ipynb",
-        "A1 — Tần suất triệu chứng theo hãng vắc xin",
-        "Select the 10 most reported symptoms, including COVID-19-related entries if they rank in the top 10, and compare rates by manufacturer.",
+        "02_eda_frequency.ipynb",
+        "A1 — Tần suất tổng của triệu chứng",
+        "Count distinct reports for the top 10 symptoms overall; optionally display counts split by Pfizer-BioNTech, Moderna, and Janssen.",
         "run_a1",
     ),
     (
@@ -119,25 +146,30 @@ WORKFLOWS = [
     ),
     (
         "12_symptom_by_group.ipynb",
-        "A12 — So sánh triệu chứng theo nhóm",
-        "So sánh số lượng và phần trăm báo cáo có triệu chứng theo sản phẩm, hãng, dose series, tuổi, giới hoặc năm.",
+        "A12: Symptom percentages by one variable",
+        "Show the top 10 symptoms across one selected variable: product, manufacturer, dose series, age group, sex, or report year.",
         "run_a12",
     ),
 ]
 
-workflow_names = {row[0] for row in WORKFLOWS}
-if (
-    FRONTEND_NOTEBOOKS & BACKEND_NOTEBOOKS
-    or FRONTEND_NOTEBOOKS | BACKEND_NOTEBOOKS != workflow_names
-):
-    raise RuntimeError("Every workflow must be assigned to exactly one notebook layer")
+if {row[0] for row in WORKFLOWS} != set(DOCTOR_NOTEBOOKS):
+    raise RuntimeError("Mỗi workflow phải có đúng một notebook trong doctor/")
+
+
+def write_notebook(path: Path, notebook: dict) -> None:
+    """Ghi notebook; giữ lại các ô không do script sinh (không có tag) của bản cũ, đặt sau phần sinh."""
+    if path.exists():
+        old = json.loads(path.read_text(encoding="utf-8"))
+        kept = [c for c in old["cells"] if GENERATED not in c.get("metadata", {}).get("tags", [])]
+        notebook["cells"].extend(kept)
+    path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 def make_cell(kind: str, text: str) -> dict:
     cell = {
         "cell_type": kind,
         "id": uuid.uuid4().hex[:8],
-        "metadata": {},
+        "metadata": {"tags": [GENERATED]},
         "source": text.splitlines(keepends=True),
     }
     if kind == "code":
@@ -146,7 +178,6 @@ def make_cell(kind: str, text: str) -> dict:
 
 
 for filename, title, description, workflow in WORKFLOWS:
-    layer = "frontend" if filename in FRONTEND_NOTEBOOKS else "backend"
     module_function = workflow
     notebook = {
         "cells": [
@@ -164,7 +195,7 @@ for filename, title, description, workflow in WORKFLOWS:
                 "ANALYST_PASSWORD trong DVG6/.env. Nếu thiếu bảng hoặc bảng rỗng, workflow "
                 "sẽ nêu điều kiện cần xử lý.",
             ),
-            make_cell("code", SETUP),
+            make_cell("code", SETUP + DOCTOR_PERIOD),
             make_cell(
                 "code",
                 f"from analysis.eda_workflows import {module_function}\n"
@@ -175,7 +206,7 @@ for filename, title, description, workflow in WORKFLOWS:
             ),
         ],
         "metadata": {
-            "dvg6": {"layer": layer, "workflow": workflow},
+            "dvg6": {"page": "doctor", "workflow": workflow},
             "kernelspec": {
                 "display_name": "Python 3",
                 "language": "python",
@@ -196,6 +227,29 @@ for filename, title, description, workflow in WORKFLOWS:
                 "Điểm ngoại lệ bị ẩn khỏi hình để dễ đọc, nhưng min/max vẫn có trong bảng CSV. "
                 "Mỗi hàng là phân bố tuổi của các báo cáo riêng biệt có triệu chứng đó; một báo cáo có thể xuất hiện ở nhiều hàng triệu chứng.",
             ),
+        )
+    if filename == "02_eda_frequency.ipynb":
+        notebook["cells"][0] = make_cell(
+            "markdown",
+            "# A1 — Tần suất tổng của triệu chứng\n\n"
+            "Mặc định, biểu đồ hiển thị số báo cáo duy nhất có từng triệu chứng trong toàn bộ dữ liệu. "
+            "Có thể bật `SPLIT_BY_MANUFACTURER` để xem các phần theo Pfizer-BioNTech, Moderna và Janssen.\n\n"
+            "Lưu ý: một báo cáo có thể liệt kê nhiều hãng; khi chia theo hãng, báo cáo đó có thể xuất hiện ở nhiều phần. "
+            "Vì vậy tổng các phần hãng có thể lớn hơn số báo cáo duy nhất toàn bộ. Đây là số báo cáo VAERS, không phải tỷ lệ nguy cơ sau tiêm.",
+        )
+        notebook["cells"][3] = make_cell(
+            "code",
+            "# False: tần suất tổng. True: chia cột theo 3 hãng được chọn.\n"
+            "SPLIT_BY_MANUFACTURER = False\n\n"
+            "from analysis.eda_workflows import run_a1\n"
+            "from IPython.display import Image\n"
+            "results = run_a1(split_by_manufacturer=SPLIT_BY_MANUFACTURER)\n"
+            "for result_name, result_frame in results.items():\n"
+            "    print(result_name)\n"
+            "    display(result_frame)\n"
+            'plot_name = ("01_frequency_by_manufacturer.png" if SPLIT_BY_MANUFACTURER '
+            'else "01_frequency_total.png")\n'
+            "display(Image(filename=str(FIGURES_DIR / plot_name)))",
         )
     if filename == "09_onset_timing.ipynb":
         notebook["cells"][0] = make_cell(
@@ -297,40 +351,176 @@ for filename, title, description, workflow in WORKFLOWS:
     if filename == "12_symptom_by_group.ipynb":
         notebook["cells"][0] = make_cell(
             "markdown",
-            "# A12 — So sánh triệu chứng theo nhóm người và vaccine\n\n"
-            "Heatmap hiển thị phần trăm báo cáo trong mỗi nhóm có triệu chứng, kèm số báo cáo có triệu chứng / tổng số báo cáo của nhóm. "
-            "Bảng CSV chứa các nhóm và top triệu chứng đầy đủ; hình giới hạn mỗi trục ở 10 nhóm lớn nhất và vẫn giữ UNKNOWN nếu có.\n\n"
-            "Đây là phần trăm báo cáo VAERS, không phải tỷ lệ người tiêm mắc triệu chứng. Một báo cáo có thể thuộc nhiều nhóm sản phẩm/liều nếu ghi nhận nhiều vaccine.",
+            "# A12: Symptom percentages by one grouping variable\n\n"
+            "The heatmap shows the top 10 symptoms across one selected variable. Each cell shows the percentage of reports in that group containing the symptom and the distinct-report numerator / denominator.\n\n"
+            "These are VAERS report percentages, not risk among vaccinated people. Product, manufacturer, and dose-series groups can overlap when one report lists multiple vaccines.",
         )
         notebook["cells"][1] = make_cell(
             "markdown",
-            "## Dimensions và cách đọc\n\n"
-            "Có thể chọn hai dimension khác nhau: `product`, `manufacturer`, `dose_series`, `age_group`, `sex`, `report_year`. "
-            "Nguồn chỉ có dose series, không có số thứ tự liều tiêm riêng cho từng sản phẩm. Missing/unspecified được giữ thành UNKNOWN. "
-            "Mẫu số của mỗi ô là số report phân biệt thuộc nhóm đó; nếu nhóm theo vaccine, các nhóm có thể chồng lấp.",
+            "## Select one variable\n\n"
+            "Choose one of `product`, `manufacturer`, `dose_series`, `age_group`, `sex`, or `report_year`. The notebook defaults to the top 10 symptoms and retains UNKNOWN as a separate group when present.",
         )
         notebook["cells"][3] = make_cell(
             "code",
-            "group_by_x = 'age_group'  # product, manufacturer, dose_series, age_group, sex, report_year\n"
-            "group_by_y = 'sex'\n"
-            "selected_symptom = None  # None: top 10 CSV and top 5 panels; or exact symptom name\n"
+            "group_by = 'age_group'  # product, manufacturer, dose_series, age_group, sex, report_year\n"
             "top_n = 10\n\n"
             "from analysis.eda_workflows import run_a12\n"
-            "results = run_a12(\n"
-            "    group_by_x=group_by_x,\n"
-            "    group_by_y=group_by_y,\n"
-            "    selected_symptom=selected_symptom,\n"
-            "    top_n=top_n,\n"
-            ")\n"
+            "results = run_a12(group_by=group_by, top_n=top_n)\n"
             "for result_name, result_frame in results.items():\n"
             "    print(result_name)\n"
-            "    display(result_frame)",
+            "    display(result_frame)\n"
+            "from IPython.display import Image\n"
+            "display(Image(filename=str(FIGURES_DIR / '12_symptom_percentage_by_group.png')))",
         )
-    (NOTEBOOK_DIR / layer / filename).write_text(
-        json.dumps(notebook, ensure_ascii=False, indent=1) + "\n",
-        encoding="utf-8",
+    write_notebook(DOCTOR_DIR / DOCTOR_NOTEBOOKS[filename], notebook)
+
+
+ADMIN_SETUP = (
+    SETUP
+    + """from analysis import admin_eda
+
+windows, previous, current = admin_eda.load_periods(months=1)
+print(f"Kỳ trước {windows['baseline_start']} – {windows['baseline_end']}: {len(previous):,} báo cáo")
+print(f"Kỳ này   {windows['current_start']} – {windows['current_end']}: {len(current):,} báo cáo")
+"""
+)
+
+ADMIN_NOTE = (
+    "Cùng kỳ và cùng phép đo với trang **Tổng quan dữ liệu** (`/eda` của quản trị viên và tab Tổng quan của bác sĩ): "
+    'kỳ này là tháng đủ gần nhất, kỳ trước là tháng liền trước. Trạng thái dịch chuyển giống dải "Ổn định / Cần xem" trên web: '
+    "PSI > 0,12 với tối thiểu 200 báo cáo mỗi kỳ (ngưỡng thử nghiệm). SQL đọc core bằng role `analyst`, "
+    "độc lập với API. Đây là số báo cáo VAERS, không phải tỷ lệ mắc."
+)
+
+ADMIN_NOTEBOOKS = [
+    (
+        "01_tong_quan.ipynb",
+        "Tổng quan",
+        "Thẻ số (báo cáo, nghiêm trọng), số báo cáo theo tháng nối liền hai kỳ, cơ cấu nhóm tuổi (tháp hai kỳ), "
+        "giới tính và hãng (cột chồng 100%).",
+        "results = admin_eda.overview(windows, previous, current)\n"
+        "for name in ('period', 'cards', 'shift_status', 'composition'):\n"
+        "    print(name)\n"
+        "    display(results[name])",
+    ),
+    (
+        "02_trieu_chung.ipynb",
+        "Triệu chứng",
+        "Slope chart thứ hạng top 5 triệu chứng giữa hai kỳ (nét đứt khi vào hoặc rời top) và đồ thị mạng "
+        "cặp đồng xuất hiện trong top 10 kỳ này (xanh tăng, cam giảm, nét đứt khi cặp chỉ có ở một kỳ).",
+        "symptoms = admin_eda.top_symptoms(previous, current)\n"
+        "display(symptoms['top_symptoms'])\n"
+        "pairs = admin_eda.cooccurrence(previous, current)\n"
+        "display(pairs['pairs'])",
+    ),
+    (
+        "03_ket_cuc.ipynb",
+        "Kết cục",
+        "Dumbbell tỷ lệ báo cáo có từng cờ kết cục trên toàn bộ báo cáo của mỗi kỳ. Các cờ không loại trừ nhau.",
+        "results = admin_eda.outcomes(previous, current)\n" "display(results['outcomes'])",
+    ),
+]
+
+for filename, title, description, code in ADMIN_NOTEBOOKS:
+    notebook = {
+        "cells": [
+            make_cell(
+                "markdown", f"# Tổng quan dữ liệu — {title}\n\n{description}\n\n{ADMIN_NOTE}"
+            ),
+            make_cell("code", ADMIN_SETUP),
+            make_cell("code", code),
+        ],
+        "metadata": {
+            "dvg6": {"page": "admin_eda", "tab": title},
+            "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+            "language_info": {"name": "python", "version": "3.11"},
+        },
+        "nbformat": 4,
+        "nbformat_minor": 5,
+    }
+    (ADMIN_DIR / filename).write_text(
+        json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
 
+MODEL_CELLS = [
+    (
+        "markdown",
+        "# EDA mô hình\n\n"
+        "Tái lập trang **Mô hình hỗ trợ › EDA mô hình** (`/models/eda`): so bản mô hình đang công bố với dữ liệu "
+        "mới trong một khoảng ngày nhận. Code trong `analysis/model_eda.py`, cùng phép đo và ngưỡng với "
+        "`api/services/model_drift.py`; đọc kho bằng role `analyst` và đọc tệp mô hình trong `models/`.\n\n"
+        "Cần thêm `statsmodels`, `scikit-learn` cùng bản lúc train (1.7.2) để mở tệp `.joblib`.",
+    ),
+    (
+        "code",
+        SETUP
+        + """from analysis import model_eda
+
+# Mặc định như trang web: từ đầu tháng thứ hai trước tháng mới nhất tới ngày nhận lớn nhất.
+START, END = model_eda.default_window()
+print(f"Khoảng dữ liệu mới: {START} – {END}")
+""",
+    ),
+    (
+        "markdown",
+        "## Kết cục nghiêm trọng (UC8)\n\n"
+        "Điểm mô hình là P(cờ nghiêm trọng | các trường). Trên tập train, với mọi nhóm của mỗi trường, tỷ lệ thực tế "
+        "bằng điểm trung bình (kỳ vọng). Trên dữ liệu mới, nhóm nào có thực tế lệch kỳ vọng nghĩa là quan hệ giữa "
+        "trường đó và cờ nghiêm trọng đã đổi.\n\n"
+        "- Mức lệch: trung bình |thực tế − kỳ vọng| theo số báo cáo (điểm %). Kiểm định chi-bình phương trên các nhóm "
+        "(phương sai Σp(1−p)); tỷ lệ chung dùng kiểm định z hai phía.\n"
+        "- **Cần train lại**: p < 0,01 và lệch ≥ 5 điểm. **Cần xem**: p < 0,05 và lệch ≥ 2 điểm.\n"
+        "- PSI của phân phối đầu vào (so với `profile` của tập train) chỉ để tham khảo, không tạo cảnh báo.",
+    ),
+    (
+        "code",
+        """uc8 = model_eda.uc8_drift(START, END)
+print(f"Bản {uc8['version']} · train {uc8['trained']} · {uc8['reports']:,} báo cáo · {uc8['status']}")
+print(f"Thực tế {uc8['observed_rate']:.1%} so với kỳ vọng {uc8['expected_rate']:.1%} (p = {uc8['p_value']:.2g})")
+display(uc8['conditional'])
+model_eda.plot_uc8(uc8)
+display(uc8['inputs'])""",
+    ),
+    (
+        "markdown",
+        "## Cụm triệu chứng\n\n"
+        "So phân phối thuật ngữ của mô hình (đã chuẩn hóa tổng bằng 1) giữa mẫu train và khoảng mới bằng PSI: "
+        "≥ 0,1 **cần xem**, ≥ 0,25 **cần train lại**. Train lại cả khi tỷ lệ báo cáo thiếu thuật ngữ "
+        "(< 2 thuật ngữ của mô hình, không gán được cụm) tăng ≥ 10 điểm %.",
+    ),
+    (
+        "code",
+        """try:
+    clusters = model_eda.clusters_drift(START, END)
+except FileNotFoundError as error:  # chưa công bố bản phân cụm nào
+    print(error)
+else:
+    print(f"Bản {clusters['version']} · {clusters['reports']:,} báo cáo · PSI {clusters['psi']:.3f} · {clusters['status']}")
+    print(f"Thiếu thuật ngữ: train {clusters['train_insufficient_share']:.0%} → "
+          f"{clusters['current_insufficient_share']:.0%}")
+    display(clusters['terms'])
+    model_eda.plot_clusters(clusters)""",
+    ),
+]
+(MODEL_DIR / "01_eda_mo_hinh.ipynb").write_text(
+    json.dumps(
+        {
+            "cells": [make_cell(kind, text) for kind, text in MODEL_CELLS],
+            "metadata": {
+                "dvg6": {"page": "models_eda"},
+                "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+                "language_info": {"name": "python", "version": "3.11"},
+            },
+            "nbformat": 4,
+            "nbformat_minor": 5,
+        },
+        ensure_ascii=False,
+        indent=1,
+    )
+    + "\n",
+    encoding="utf-8",
+)
+
 print(
-    f"Generated {len(FRONTEND_NOTEBOOKS)} frontend and {len(BACKEND_NOTEBOOKS)} backend notebooks in {NOTEBOOK_DIR}"
+    f"Generated {len(WORKFLOWS)} doctor notebooks in {DOCTOR_DIR} and {len(ADMIN_NOTEBOOKS)} in {ADMIN_DIR}"
 )

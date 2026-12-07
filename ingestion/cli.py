@@ -12,14 +12,17 @@ python -m ingestion.cli run-all
 
 from __future__ import annotations
 
+import json
 import os
 from datetime import date, datetime
+from pathlib import Path
 
 import typer
 
 from common.db import assert_local
 from ingestion import loader, registry
 from ingestion.base import SOURCE_MODES
+from ingestion.sources.vaers import DEFAULT_MANIFEST
 
 app = typer.Typer(add_completion=False, no_args_is_help=True)
 
@@ -82,9 +85,67 @@ def run_all(
     since: str = typer.Option(None, help="YYYY-MM-DD"),
     limit: int = typer.Option(None),
 ) -> None:
+    """Nạp mọi nguồn của sản phẩm (bỏ qua fixture CI như source_demo)."""
     mode = _mode(endpoint, since)
-    for name in sorted(registry.SOURCES):
+    for name in registry.PRODUCT_SOURCES:
         _report(loader.run(registry.get(name), _parse_since(since), limit, mode=mode))
+
+
+@app.command("run-vaers-all")
+def run_vaers_all(
+    endpoint: str = typer.Option(None, "--endpoint", "-e", help=ENDPOINT_HELP),
+    limit: int = typer.Option(None, help="Giới hạn số bản ghi mỗi connector (dùng thử)."),
+    snapshot_as_of: str = typer.Option(
+        None,
+        "--snapshot-as-of",
+        help="Chọn snapshot theo ngày YYYY-MM-DD; mặc định mới nhất mỗi năm.",
+    ),
+) -> None:
+    """Nạp ba bảng VAERS theo snapshot mới nhất hoặc ngày snapshot đã chọn."""
+    mode = _mode(endpoint)
+    if mode != "live":
+        raise typer.BadParameter(
+            "Nạp tất cả năm cần SOURCE_MODE=live. Mock chỉ phát lại snapshot gần nhất "
+            "của mỗi connector."
+        )
+    manifest_path = Path(os.environ.get("VAERS_MANIFEST", DEFAULT_MANIFEST))
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    datasets = manifest.get("datasets", [manifest])
+    years = sorted({int(dataset["year"]) for dataset in datasets})
+    requested_year = os.environ.get("VAERS_YEAR")
+    if requested_year:
+        years = [year for year in years if year == int(requested_year)]
+        if not years:
+            raise typer.BadParameter(f"VAERS_YEAR={requested_year} không có trong manifest")
+    if snapshot_as_of:
+        try:
+            date.fromisoformat(snapshot_as_of)
+        except ValueError as exc:
+            raise typer.BadParameter("--snapshot-as-of phải theo định dạng YYYY-MM-DD") from exc
+    previous_year = os.environ.get("VAERS_YEAR")
+    previous_as_of = os.environ.get("VAERS_SNAPSHOT_AS_OF")
+    try:
+        for year in years:
+            os.environ["VAERS_YEAR"] = str(year)
+            if snapshot_as_of:
+                os.environ["VAERS_SNAPSHOT_AS_OF"] = snapshot_as_of
+            else:
+                os.environ.pop("VAERS_SNAPSHOT_AS_OF", None)
+            typer.secho(f"Nạp VAERS năm {year}", bold=True)
+            for name in ("vaers_data", "vaers_symptoms", "vaers_vax"):
+                result = loader.run(registry.get(name), None, limit, mode=mode)
+                _report(result)
+                if result.status != "success":
+                    raise typer.Exit(1)
+    finally:
+        if previous_year is None:
+            os.environ.pop("VAERS_YEAR", None)
+        else:
+            os.environ["VAERS_YEAR"] = previous_year
+        if previous_as_of is None:
+            os.environ.pop("VAERS_SNAPSHOT_AS_OF", None)
+        else:
+            os.environ["VAERS_SNAPSHOT_AS_OF"] = previous_as_of
 
 
 if __name__ == "__main__":

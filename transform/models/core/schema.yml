@@ -1,59 +1,6 @@
 version: 2
 
 models:
-  - name: dim_entity
-    description: >
-      Thực thể được đo. Grain: một dòng cho mỗi entity_id, cộng dòng unknown (entity_key = -1)
-      để fact không bao giờ mất dòng khi join.
-    columns:
-      - name: entity_key
-        description: Khóa thay thế; -1 là thực thể unknown.
-        data_tests:
-          - unique
-          - not_null
-      - name: entity_id
-        description: Khóa tự nhiên (mã thực thể từ nguồn, viết hoa).
-        data_tests:
-          - unique
-          - not_null
-      - name: entity_name
-        description: Tên thực thể (giá trị xuất hiện nhiều nhất trong nguồn).
-      - name: category
-        description: Nhóm thực thể A/B/C/D; NULL cho dòng unknown.
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: ["A", "B", "C", "D"]
-              config:
-                severity: warn
-
-  - name: fct_main
-    description: >
-      Sự kiện đo. Grain: một dòng cho mỗi record_id. Dòng thiếu record_id bị loại,
-      record_id trùng giữ bản nạp sau cùng.
-    columns:
-      - name: record_id
-        description: Mã sự kiện (khóa grain).
-        data_tests:
-          - unique
-          - not_null
-      - name: entity_key
-        description: Khóa ngoại tới dim_entity; -1 khi nguồn không ghi mã thực thể.
-        data_tests:
-          - not_null
-          - relationships:
-              arguments:
-                to: ref('dim_entity')
-                field: entity_key
-      - name: event_date
-        description: Ngày sự kiện.
-        data_tests:
-          - not_null
-      - name: measure_value
-        description: Độ đo; NULL khi nguồn để rỗng (không impute, cleaning_log #7).
-      - name: batch_id
-        description: Lô nạp sinh ra dòng, để truy vết về meta.ingestion_batch.
-  
   - name: dim_vaccine
     description: >
       Danh mục sản phẩm vắc xin. Gom tên nhà sản xuất về 3 hãng chuẩn (PFIZER-BIONTECH, MODERNA, JANSSEN) và OTHER.
@@ -227,7 +174,7 @@ models:
 
   - name: fct_report_raw
     description: >
-      Báo cáo phản ứng sau tiêm vắc xin COVID-19 trong nước Mỹ năm 2021 (có ít nhất 1 triệu chứng),
+      Báo cáo phản ứng sau tiêm vắc xin COVID-19 trong nước Mỹ từ năm 2021 (có ít nhất 1 triệu chứng),
       đã làm sạch ngày/tuổi nhưng chưa khử trùng lặp (phục vụ câu hỏi Q5).
       Grain: một dòng cho mỗi báo cáo (vaers_id duy nhất).
     columns:
@@ -342,7 +289,7 @@ models:
 
   - name: fct_report
     description: >
-      Bảng sự kiện trung tâm chứa các báo cáo phản ứng sau tiêm COVID-19 năm 2021 đã khử trùng lặp.
+      Bảng sự kiện trung tâm chứa các báo cáo phản ứng sau tiêm COVID-19 từ năm 2021 đã khử trùng lặp.
       Grain: một dòng cho mỗi báo cáo duy nhất sau khử trùng lặp (vaers_id).
     columns:
       - name: report_key
@@ -433,6 +380,8 @@ models:
           - not_null
       - name: batch_id
         description: Lô nạp sinh ra dòng.
+      - name: source_row_hash
+        description: Hash dòng VAERSDATA nguồn của phiên bản báo cáo hiện tại.
 
   - name: fct_report_symptom
     description: >
@@ -455,6 +404,10 @@ models:
               arguments:
                 to: ref('dim_symptom')
                 field: symptom_key
+      - name: source_row_hashes
+        description: Các hash dòng VAERSSYMPTOMS nguồn tạo nên cặp báo cáo-triệu chứng.
+      - name: source_batch_ids
+        description: Các batch đầu tiên ghi những dòng VAERSSYMPTOMS nguồn này vào raw.
 
   - name: fct_report_vaccine
     description: >
@@ -479,6 +432,10 @@ models:
                 field: vaccine_key
       - name: dose_series
         description: Thứ tự liều tiêm (NULL nếu nguồn để trống hoặc UNK).
+      - name: source_row_hashes
+        description: Các hash dòng VAERSVAX nguồn tạo nên cặp báo cáo-vắc xin-liều.
+      - name: source_batch_ids
+        description: Các batch đầu tiên ghi những dòng VAERSVAX nguồn này vào raw.
 
   - name: fct_report_allergen
     description: >

@@ -1,0 +1,1 @@
+-- Quyền cho etl_writer nằm ở db/roles.sql.

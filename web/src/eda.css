@@ -1,0 +1,80 @@
+.eda-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 18px;
+}
+.eda-tabs a {
+  border-radius: 6px;
+  color: var(--text-secondary);
+  padding: 8px 12px;
+  text-decoration: none;
+}
+.eda-tabs a[aria-current] {
+  background: var(--surface-1);
+  box-shadow: inset 0 -2px var(--accent);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.eda-workflow > section { margin: 16px 0 28px; min-width: 0; }
+.eda-card { margin: 12px 0; }
+.eda-card h3 { margin-top: 0; }
+.eda-composition { display: grid; align-items: start; gap: 10px; grid-template-columns: repeat(auto-fit,minmax(min(100%,285px),1fr)); }
+.eda-table { max-width: 100%; overflow-x: auto; }
+.eda-table table { border-collapse: collapse; width: 100%; }
+.eda-table th, .eda-table td { border-bottom: 1px solid var(--grid); padding: 8px 10px; text-align: left; }
+.eda-table td { font-variant-numeric: tabular-nums; }
+.eda-composition .eda-table caption { text-align: left; color: var(--text-secondary); padding: 8px 0; }
+.eda-composition .eda-table th, .eda-composition .eda-table td { padding: 7px 5px; }
+.eda-composition .eda-table th { white-space: normal; overflow-wrap: anywhere; }
+.eda-selector { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.eda-selector select {
+  border: 1px solid var(--axis); border-radius: 6px; padding: 6px 8px; font: inherit;
+  color: var(--text-primary); background: var(--surface-1);
+}
+
+.eda-metric { display: grid; gap: 2px; font-size: .82rem; min-width: 120px; }
+.eda-metric span { color: var(--text-secondary); }
+.eda-metric strong { color: var(--text-primary); white-space: nowrap; }
+.eda-paging { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.eda-details { margin: 12px 0; }
+.eda-details summary, .eda-table summary { cursor: pointer; }
+.eda-table .vaers-report-detail { min-width: min(520px, 65vw); }
+
+.eda-period-heading { font-size: 17px; margin: 0 0 10px; }
+.eda-card h3 { font-size: 16px; line-height: 1.35; margin-bottom: 6px; }
+.eda-card .chart-copy { font-size: 13px; }
+.eda-table a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.eda-table table .eda-numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.eda-table th[scope="col"] { white-space: normal; }
+.eda-table .eda-numeric small { display: block; color: var(--text-secondary); font-size: 11px; }
+.eda-value { display: inline-grid; row-gap: 2px; white-space: nowrap; }
+.eda-value strong { font-weight: 650; }
+.eda-delta { font-weight: 650; font-variant-numeric: tabular-nums; }
+.eda-up { color: var(--accent); }
+.eda-down { color: var(--series-2); }
+.eda-two-values { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.eda-two-values span:first-child { color: var(--text-primary); font-weight: 600; }
+.eda-two-values span:nth-child(2) { color: var(--text-secondary); }
+.eda-metric { min-width: 92px; }
+.eda-metric .eda-delta.eda-up { color: var(--accent); }
+.eda-metric .eda-delta.eda-down { color: var(--series-2); }
+.eda-method { color: var(--text-secondary); font-size: 13px; }
+.eda-method summary { width: fit-content; max-width: 100%; }
+
+/* Trang EDA quản trị: nút chọn workflow trong một phần và dải trạng thái dịch chuyển. */
+.eda-subtabs { display: inline-flex; gap: 2px; margin: 0 0 12px; padding: 3px; border-radius: 8px; background: var(--surface-1); }
+.eda-subtabs a { border-radius: 6px; color: var(--text-secondary); padding: 5px 12px; text-decoration: none; font-size: 14px; }
+.eda-subtabs a[aria-current] { background: var(--page); color: var(--text-primary); font-weight: 600; box-shadow: 0 0 0 1px var(--grid); }
+
+.eda-subtabs { margin: 0 0 12px; }
+.eda-subtabs a { padding: 5px 10px; font-size: 14px; }
+.shift-strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; font-size: 14px; }
+.shift-flagged { color: var(--text-primary); }
+.shift-n { margin-left: auto; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.eda-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.eda-card-head h3 { margin: 0; }
+.eda-card .shift-strip { margin-bottom: 6px; }
+.eda-slope { max-width: 860px; margin: 0 auto; }
+.eda-legend { margin: 0 0 8px; text-align: center; font-size: 12px; color: var(--text-secondary); }
+.eda-legend span { margin-right: 10px; }

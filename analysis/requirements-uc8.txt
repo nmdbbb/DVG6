@@ -1,0 +1,6 @@
+scikit-learn==1.7.2
+pandas>=2.2,<3
+statsmodels>=0.14,<0.15
+matplotlib>=3.9,<4
+fastapi>=0.115,<1
+uvicorn>=0.30,<1

@@ -8,8 +8,8 @@ Giữ nguyên framework một connector → một bảng; không sửa loader ha
 
 ### Chọn năm 2021–2026
 
-Sổ [sources_landing.md](sources_landing.md) đăng ký đường dẫn và SHA-256
-cho sáu ZIP 2021–2026; connector đọc thẳng từ đó (file `{năm}VAERSData.zip`). Mặc định vẫn là 2021. Ví dụ preview năm 2022:
+Manifest `ingestion/sources/vaers_landing.json` đăng ký riêng đường dẫn và SHA-256
+cho sáu ZIP 2021–2026. Mặc định vẫn là 2021. Ví dụ preview năm 2022:
 
 ```powershell
 python -m ingestion.sources.vaers --year 2022 --limit 10
@@ -27,6 +27,23 @@ không tạo bảng theo năm; đây không phải thao tác làm sạch. Không
 vào bản ghi nguồn hoặc thay đổi cách tính hash cũ. `_source_name` vẫn là tên
 connector; nguồn ZIP/năm nằm trong URL trang của manifest snapshot và mô tả nguồn
 tại thời điểm chạy. Chưa có cột năm file riêng trong raw để truy vấn độc lập.
+
+### Nạp tất cả năm bằng Make
+
+Từ thư mục repo, sau khi database đã chạy và migration đã áp dụng, lệnh sau xác minh
+checksum rồi nạp lần lượt ba connector cho mọi năm trong manifest:
+
+    make ingest SOURCE=vaers
+
+Lệnh này dùng live; không dùng mock cho vòng nhiều năm vì mock chỉ phát lại snapshot
+mới nhất của mỗi connector. Để nạp một năm riêng, dùng Make cho từng connector:
+
+    make ingest SOURCE=vaers_data VAERS_YEAR=2022
+    make ingest SOURCE=vaers_symptoms VAERS_YEAR=2022
+    make ingest SOURCE=vaers_vax VAERS_YEAR=2022
+
+Nếu một lượt trong lệnh tất cả năm thất bại, lệnh dừng tại đó; xử lý nguyên nhân rồi
+chạy lại. Loader chống chèn lặp bằng _row_hash.
 
 **Mock chỉ phát snapshot hoàn chỉnh mới nhất của mỗi connector**, không gộp các
 lần nạp năm khác nhau. Nếu chuyển năm, lần live/mock đối chiếu phải dùng đúng
@@ -49,10 +66,10 @@ python -m pytest ingestion/tests -q
 Preview kiểm SHA-256 rồi parse tối đa 10 bản ghi mỗi CSV, không hiển thị nội dung
 báo cáo, không kết nối database và không tạo snapshot thật. Có thể tăng `--limit`.
 
-Encoding của CSV là Windows-1252 (`cp1252`), đặt thành hằng số `ENCODING` trong
-`ingestion/sources/vaers.py`. Không đoán hoặc thay thế ký tự lỗi khi decode. Muốn dùng
-file khác, kiểm tra bằng `ingestion.inspect_vaers`, chạy `make landing-register` để thêm dòng
-mới vào `sources_landing.md` và ghi `decision_log.md`; connector tự lấy dòng mới nhất của năm đó.
+`ingestion/sources/vaers_landing.json` đăng ký ZIP, năm, SHA-256 và encoding
+Windows-1252 (`cp1252`). Không đoán hoặc thay thế ký tự lỗi khi decode. Muốn dùng
+file khác, kiểm tra bằng `ingestion.inspect_vaers`, thêm nhật ký landing rồi cập nhật
+manifest; có thể chọn manifest riêng bằng biến môi trường `VAERS_MANIFEST`.
 Không thay checksum chỉ để bỏ qua lỗi kiểm tra file.
 
 ## Nạp thử khi PostgreSQL và mock server đang chạy
@@ -82,6 +99,67 @@ bytes của dòng CSV. `VAERS_ID` không unique; raw chưa khử trùng lặp ng
 
 ## Phục hồi sau lô lỗi — bàn giao cho Transform
 
+Batch VAERS lưu `year`, `snapshot_as_of`, `snapshot_id` và `dataset_sha256` trong `meta.ingestion_batch.params` để lineage phân biệt snapshot theo năm, ngày và checksum ZIP. Các batch lịch sử thiếu metadata này được giữ nguyên nhưng không được đoán thông tin snapshot.
+
+## Nạp snapshot cập nhật theo tuần
+
+Nguồn VAERS phát hành dữ liệu theo năm, nên cập nhật tuần thường là một ZIP mới
+cho năm đang được cập nhật (ví dụ 2026), không phải một file chứa riêng dữ liệu
+của tuần đó. Giữ nguyên ZIP cũ và đăng ký ZIP mới thành một mục `datasets` mới
+trong `ingestion/sources/vaers_landing.json`; lệnh `landing-register` cập nhật
+manifest tự động, không ghi đè file cũ. Mỗi mục cần
+có `year`, `snapshot_as_of` (ngày dữ liệu được nguồn cập nhật), `path`, `sha256`
+và `encoding`. `snapshot_as_of` là ngày cập nhật nội dung theo nguồn, không nhất
+thiết phải bằng ngày tải file hay thư mục landing. `snapshot_id` được tạo ổn định
+tự động từ năm, ngày và 12 ký tự đầu checksum nếu mục manifest không khai báo.
+
+Quy trình một lần cập nhật:
+
+1. Tải ZIP năm cần cập nhật vào một thư mục landing mới, ví dụ
+   `data/landing/vaers/2026-12-07/2026VAERSData.zip`.
+2. Đăng ký asset, ghi ngày snapshot nguồn, và để lệnh tính SHA-256/cập nhật cả
+   `docs/sources_landing.md` lẫn manifest:
+
+   ```powershell
+   make landing-register SOURCE=vaers VAERS_SNAPSHOT_AS_OF=2026-12-07
+   make landing-verify SOURCE=vaers
+   ```
+
+   Không xóa mục snapshot cũ. Nếu chưa biết ngày dữ liệu nguồn, không đoán ngày
+   tải file; lấy ngày cập nhật từ nguồn cung cấp ZIP.
+3. Nạp cả ba bảng từ cùng ZIP bằng lệnh dưới đây. Thay ngày bằng giá trị
+   `snapshot_as_of` chính xác đã ghi trong manifest:
+
+   ```powershell
+   make ingest SOURCE=vaers VAERS_YEAR=2026 VAERS_SNAPSHOT_AS_OF=2026-12-07
+   ```
+
+   Không truyền `--limit`/`limit` khi nạp snapshot dùng cho phân tích; batch có
+   giới hạn thử nghiệm sẽ không được coi là snapshot hoàn chỉnh.
+4. Chạy `make transform` rồi `make quality`. Model
+   `stg_vaers__complete_snapshot_batches` chỉ công nhận snapshot khi cả ba
+   connector của cùng năm, `snapshot_id`, ngày và SHA-256 đều thành công.
+5. Model `stg_vaers__active_snapshot_batches` chọn snapshot hoàn chỉnh mới nhất
+   cho mỗi năm. Staging/core được xây lại từ các snapshot đang hoạt động; nếu
+   một report bị gỡ khỏi snapshot mới, report đó không còn nằm trong tập hiện
+   hành của năm ấy.
+6. Xem `analytics.v_vaers_snapshot_changes` để biết các dòng `NEW`, `UPDATED`,
+   `REMOVED` giữa hai snapshot đầy đủ gần nhất; xem
+   `analytics.v_vaers_source_row_lineage` để xem phiên bản/hash, các trường đổi,
+   batch đầu/cuối, `snapshot_id` và ngày snapshot.
+
+Khi chạy `make ingest SOURCE=vaers` không truyền ngày, connector dùng snapshot
+mới nhất trong manifest cho từng năm. Để nạp snapshot cũ nhằm tái tạo một lượt,
+truyền cả `VAERS_YEAR` và `VAERS_SNAPSHOT_AS_OF`. Hai biến này chỉ chọn input;
+metadata batch được loader tự ghi vào `meta.ingestion_batch.params` từ
+`batch_params()` của connector. Người nạp đăng ký mục manifest, còn code connector
+và loader tạo `snapshot_id` và lưu metadata khi chạy.
+
+Lượt đầu chỉ tạo baseline nên view snapshot changes chưa có cặp để so sánh. Nếu
+chỉ cập nhật 2026, các năm khác vẫn dùng snapshot đang hoạt động trước đó. Các
+batch lịch sử không có `snapshot_as_of`/`snapshot_id` không được dùng để dựng
+active snapshot hoặc so sánh; dữ liệu raw lịch sử vẫn được giữ nguyên.
+
 Mỗi lần chạy tạo một `batch_id` mới. Loader commit từng khối, nên một lô bị lỗi
 hoặc bị dừng có thể đã ghi nhiều dòng vào raw. `_batch_id` của dòng raw chỉ lô đầu
 tiên ghi dòng đó. Khi chạy lại, hash trùng không được chèn thêm và `_batch_id`
@@ -92,10 +170,11 @@ hoàn thành với `success` và có cùng hash, dòng đã được xác nhận
 công. Giữ nguyên trạng thái lỗi lịch sử và dữ liệu raw; không đổi lô cũ sang
 `success`, không xóa bảng và không UPDATE `_batch_id` để che lịch sử lỗi.
 
-**Yêu cầu cho staging VAERS:** nhận dòng khi hash đã xuất hiện trong ít nhất một
-lô `success` của cùng `source_name`. Không chỉ JOIN qua `raw._batch_id` rồi lọc
-`status = 'success'`: cách đó bỏ sót dữ liệu hợp lệ sau lần chạy lại. Dùng `EXISTS`
-để mỗi dòng raw chỉ xuất hiện một lần dù nhiều lô thành công đã đọc cùng hash.
+**Quy tắc staging VAERS đang áp dụng:** chỉ nhận row hash được ghi nhận trong batch
+của snapshot hoàn chỉnh mới nhất cho năm đó. Snapshot phải có cả ba connector thành
+công và khớp `snapshot_id`, `snapshot_as_of`, checksum; các batch chạy với `limit`
+không được tính. Vì vậy dòng chỉ còn trong raw nhưng đã vắng khỏi snapshot hiện hành
+không đi tiếp sang core.
 
 SQL tham khảo cho model triệu chứng (áp dụng trước unpivot/làm sạch):
 

@@ -1,6 +1,17 @@
 const nf = new Intl.NumberFormat('vi-VN');
 const df = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 
+const asOf = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** Thời điểm nạp/cập nhật, đủ 4 chữ số năm để không bị đọc nhầm thành "dữ liệu tới năm đó". */
+export const fmtAsOf = (s: string | null | undefined) => (s ? asOf.format(new Date(s)) : '—');
+
 export const fmtInt = (n: number | null | undefined) => (n == null ? '—' : nf.format(n));
 
 export const fmtDateTime = (s: string | null | undefined) => (s ? df.format(new Date(s)) : '—');

@@ -32,6 +32,8 @@ make dashboard          # http://localhost:5173 · API: http://localhost:8000/do
 |---|---|
 | `make all` | up → migrate → ingest → transform → quality |
 | `make ingest SOURCE_MODE=mock` | nạp từ mock server thay vì nguồn thật (mặc định `live`) |
+| `make ingest SOURCE=vaers` | nạp cả ba bảng VAERS cho mọi năm trong manifest |
+| `make ingest SOURCE=vaers_data VAERS_YEAR=2022` | nạp riêng một bảng VAERS cho năm chỉ định |
 | `make mock-check` | nạp live rồi mock, so khớp số dòng và `_row_hash` của hai lô |
 | `make mock` | chạy riêng mock server, http://localhost:8001 |
 | `make reset` | xóa sạch warehouse rồi dựng lại từ số không |
@@ -221,7 +223,7 @@ Mỗi vai: mục tiêu, việc cụ thể theo mốc, ai cần phối hợp, và
 **Mục tiêu:** trả lời câu hỏi nghiên cứu bằng phân tích tái tạo được, kèm hình đủ chất lượng đưa thẳng vào báo cáo.
 
 **Việc chính**
-- Notebook tham chiếu visualization dashboard nằm trong `analysis/notebooks/frontend/`; phân tích đặc trưng/mối liên hệ cho model nằm trong `analysis/notebooks/backend/`. Cả hai đọc warehouse bằng role `analyst` (`ANALYST_PASSWORD`). Xem [dashboard_analysis_contract.md](docs/dashboard_analysis_contract.md) để biết cách các notebook được dùng và giới hạn hiện tại.
+- Notebook được tổ chức theo trang web: `analysis/notebooks/admin_eda/` (trang EDA quản trị), `analysis/notebooks/data_processing/` (rà soát nhiễu, độ nhạy), `analysis/notebooks/doctor/` (A0–A12 của trang bác sĩ). Tất cả đọc warehouse bằng role `analyst` (`ANALYST_PASSWORD`). Xem [dashboard_analysis_contract.md](docs/dashboard_analysis_contract.md) để biết cách các notebook được dùng và giới hạn hiện tại.
 - Kiểm giả định mô hình (phân phối phần dư, đa cộng tuyến, phương sai sai số…) và ghi kết quả kiểm ngay trong notebook.
 - Kết quả dự kiến phục vụ API `/analysis/*` cần được materialize vào `analytics` với snapshot/version, `as_of`, cửa sổ thời gian, mẫu số và lineage; notebook hiện mới lưu artifact cục bộ.
 - Xuất hình và bảng cho báo cáo vào `analysis/reports/`.
