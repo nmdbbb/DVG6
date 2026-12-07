@@ -23,16 +23,10 @@ Máy chỉ cần **git, Docker (đang chạy), make**. Không cần cài Python/
 
 ```bash
 git clone https://github.com/nmdbbb/DVG6.git && cd DVG6
-cp .env.example .env    # bắt buộc để đăng nhập; đổi JWT_SECRET và mật khẩu SEED_*
+cp .env.example .env    # tùy chọn
 make up && make migrate && make ingest && make transform && make quality
-make users              # tạo tài khoản bacsi, quantri theo SEED_* trong .env
 make dashboard          # http://localhost:5173 · API: http://localhost:8000/docs
 ```
-
-`make dashboard` chạy cả `uc8_worker` (CPU) cho dự đoán kết cục nghiêm trọng. Train phân cụm triệu chứng cần GPU NVIDIA:
-`docker compose --profile gpu up -d --build cluster_worker`. Không có GPU thì các phần khác vẫn chạy; tab Cụm triệu chứng
-hiện được khi quản trị viên đã công bố một bản trong `models/clusters/`. Token của hai worker có giá trị mặc định cho máy dev;
-khi triển khai, đặt `VAERS_UC8_WORKER_TOKEN` và `VAERS_CLUSTER_WORKER_TOKEN` trong `.env`.
 
 | Lệnh | Việc |
 |---|---|

@@ -101,10 +101,10 @@ services:
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
       CHAT_TIMEOUT_SECONDS: ${CHAT_TIMEOUT_SECONDS:-120}
       VAERS_CLUSTER_WORKER_URL: ${VAERS_CLUSTER_WORKER_URL:-http://cluster_worker:18075}
-      VAERS_CLUSTER_WORKER_TOKEN: ${VAERS_CLUSTER_WORKER_TOKEN:-local-dev-only-cluster-worker-token-0000}
+      VAERS_CLUSTER_WORKER_TOKEN: ${VAERS_CLUSTER_WORKER_TOKEN:-}
       VAERS_CLUSTER_VERSION: ${VAERS_CLUSTER_VERSION:-}
       VAERS_UC8_WORKER_URL: ${VAERS_UC8_WORKER_URL:-http://uc8_worker:18076}
-      VAERS_UC8_WORKER_TOKEN: ${VAERS_UC8_WORKER_TOKEN:-local-dev-only-uc8-worker-token-0000}
+      VAERS_UC8_WORKER_TOKEN: ${VAERS_UC8_WORKER_TOKEN:-}
     # Linux không có host.docker.internal sẵn; Docker Desktop (Windows/Mac) đã có và bỏ qua dòng này.
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -126,14 +126,12 @@ services:
     build:
       context: .
       dockerfile: docker/uc8-worker.Dockerfile
-      additional_contexts:
-        python-base: service:api  # build image Python trước, không cần có sẵn trên máy
     image: qtdl/uc8-worker:dev
     command: uvicorn api.uc8_worker:app --host 0.0.0.0 --port 18076
     environment:
       VAERS_UC8_MODEL_DIR: /app/models/uc8
       VAERS_UC8_VERSION: ${VAERS_UC8_VERSION:-}
-      VAERS_UC8_WORKER_TOKEN: ${VAERS_UC8_WORKER_TOKEN:-local-dev-only-uc8-worker-token-0000}
+      VAERS_UC8_WORKER_TOKEN: ${VAERS_UC8_WORKER_TOKEN:-}
     volumes:
       - .:/app
 
@@ -143,13 +141,11 @@ services:
     build:
       context: .
       dockerfile: docker/cluster-worker.Dockerfile
-      additional_contexts:
-        python-base: service:api  # build image Python trước, không cần có sẵn trên máy
     image: qtdl/cluster-worker:dev
     command: uvicorn api.cluster_worker:app --host 0.0.0.0 --port 18075
     environment:
       VAERS_CLUSTER_MODEL_DIR: /app/models/clusters
-      VAERS_CLUSTER_WORKER_TOKEN: ${VAERS_CLUSTER_WORKER_TOKEN:-local-dev-only-cluster-worker-token-0000}
+      VAERS_CLUSTER_WORKER_TOKEN: ${VAERS_CLUSTER_WORKER_TOKEN:-}
     volumes:
       - .:/app
     deploy:

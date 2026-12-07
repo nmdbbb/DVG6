@@ -27,7 +27,7 @@ VAERS_SNAPSHOT_ARG := --snapshot-as-of $(VAERS_SNAPSHOT_AS_OF)
 endif
 ETL_INGEST := $(COMPOSE) run --rm $(RUN_FLAGS) $(MODE_ENV) $(VAERS_YEAR_ENV) $(VAERS_SNAPSHOT_ENV) etl
 
-.PHONY: help up down build migrate ingest transform quality test lint users dashboard all reset lineage demo-break psql logs mock mock-check landing-register landing-verify landing-fetch landing-upload publish load-analysis
+.PHONY: help up down build migrate ingest transform quality test lint dashboard all reset lineage demo-break psql logs mock mock-check landing-register landing-verify landing-fetch landing-upload publish load-analysis
 
 help:
 	@echo make up         - khoi dong Postgres, cho healthy, build image Python
@@ -124,11 +124,8 @@ lint:
 	$(ETL) ruff check .
 	$(ETL) black --check .
 
-users:
-	$(ETL) python -m api.seed_users
-
 dashboard:
-	$(COMPOSE) up -d --build --wait api uc8_worker web
+	$(COMPOSE) up -d --build --wait api web
 	@echo Dashboard: http://localhost:5173  -  API docs: http://localhost:8000/docs
 
 all: up migrate ingest transform quality
